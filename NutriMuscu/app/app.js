@@ -1,0 +1,553 @@
+/* NutriMuscu — interface (partie 1 : socle, Aujourd'hui, Plan, Courses, Poids) */
+(function () {
+  'use strict';
+  var E = window.Engine, P = window.Plan;
+  var App = window.App = { E: E, P: P, A: {}, I: {}, V: {}, M: {} };
+  var S = App.S = Store.load();
+  var ui = App.ui = { tab: 'today', sub: null, date: E.today(), modal: null, pw: 0, planDay: null, weightRange: 90, grocAll: true, toast: null, dismissed: {}, f: {}, weekOff: 0, onb: { step: 0 } };
+
+  /* ---------- Utilitaires ---------- */
+  var esc = App.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fr = App.fr = function (n, d) { return Number(n).toLocaleString('fr-FR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); };
+  var parseNum = App.parseNum = function (v) { var x = parseFloat(String(v).replace(',', '.').replace(/\s/g, '')); return isFinite(x) ? x : NaN; };
+  var norm = App.norm = function (s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  var $ = App.$ = function (id) { return document.getElementById(id); };
+  var r1 = function (x) { return Math.round(x * 10) / 10; };
+  var DAYN = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+  var DAYL = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  App.DAYN = DAYN; App.DAYL = DAYL;
+  var dlabel = App.dlabel = function (d, long) {
+    var s = E.parse(d).toLocaleDateString('fr-FR', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  var PHASES = App.PHASES = { cut: 'Sèche', maintain: 'Maintien', bulk: 'Prise de masse', minicut: 'Mini-coupure', dietbreak: 'Pause (diet break)', reverse: 'Récupération' };
+  var TYPES = App.TYPES = { train: 'Entraînement', rest: 'Repos', refeed: 'Réalimentation', normal: 'Normal' };
+
+  var commit = App.commit = function () { Store.save(S); render(); };
+  var save = App.save = function () { Store.save(S); };
+  var toast = App.toast = function (msg) {
+    ui.toast = msg; render();
+    clearTimeout(App._tt);
+    App._tt = setTimeout(function () { ui.toast = null; var t = document.querySelector('.toast'); if (t) t.remove(); }, 2600);
+  };
+  var logOf = App.logOf = function (d, create) {
+    if (!S.log[d]) { if (!create) return null; S.log[d] = { e: [] }; }
+    return S.log[d];
+  };
+  var slotIds = App.slotIds = function () { return P.slotsFor(S.profile.meals).map(function (x) { return x[0]; }); };
+  var SL = P.SLOT_LABEL;
+  var ICON = {
+    today: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15l2 2 4-4"/></svg>',
+    plan: '<svg viewBox="0 0 24 24"><path d="M6 3v8a2 2 0 0 0 2 2v8M10 3v6M6 7h4M17 21V3c-2.2 1.2-3 3.5-3 7 0 1.7 1 3 3 3"/></svg>',
+    groc: '<svg viewBox="0 0 24 24"><path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9" cy="19.5" r="1.2"/><circle cx="17" cy="19.5" r="1.2"/></svg>',
+    weight: '<svg viewBox="0 0 24 24"><path d="M3 18 9 11l4 4 8-10"/><path d="M15 5h6v6"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>'
+  };
+
+  /* ---------- Rendu principal ---------- */
+  function applyTheme() {
+    var t = S.settings.theme;
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    else document.documentElement.removeAttribute('data-theme');
+  }
+  var lastKey = null;
+  function render() {
+    applyTheme();
+    var root = $('app'); if (!root) return;
+    var oldView = $('view'), sc = oldView ? oldView.scrollTop : 0;
+    var key = ui.tab + '|' + ui.sub + '|' + ui.date + '|' + (S.onboarded ? 1 : ui.onb.step);
+    var html;
+    if (!S.onboarded) html = '<div id="view" class="onb">' + App.V.onb() + '</div>';
+    else {
+      var v = App.V[ui.tab === 'more' && ui.sub ? ui.sub : ui.tab]();
+      html = '<div id="view">' + v + '</div>' + tabbar();
+    }
+    html += (ui.modal ? modalHtml() : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast) + '</div>' : '');
+    var keepSheet = null;
+    if (ui.modal && document.querySelector('.sheet')) keepSheet = document.querySelector('.sheet').scrollTop;
+    root.innerHTML = html;
+    var nv = $('view');
+    if (nv && lastKey === key) nv.scrollTop = sc;
+    lastKey = key;
+    var sh = document.querySelector('.sheet');
+    if (sh && keepSheet != null && ui.modalKeep) sh.scrollTop = keepSheet;
+    ui.modalKeep = false;
+  }
+  App.render = render;
+
+  function tabbar() {
+    var due = pendingBadge();
+    var tabs = [['today', 'Aujourd’hui'], ['plan', 'Repas'], ['groc', 'Courses'], ['weight', 'Poids'], ['more', 'Plus']];
+    return '<nav class="tabbar">' + tabs.map(function (t) {
+      return '<button class="tab' + (ui.tab === t[0] ? ' on' : '') + '" data-a="tab" data-t="' + t[0] + '">' + ICON[t[0]] + '<span>' + t[1] + '</span>' +
+        (t[0] === 'more' && due ? '<i class="badge">' + due + '</i>' : '') + '</button>';
+    }).join('') + '</nav>';
+  }
+  function pendingBadge() { return (E.checkinDue(S, E.today()) && !S.settings.auto) ? 1 : 0; }
+
+  /* ---------- Modales ---------- */
+  function modalHtml() {
+    var m = ui.modal, body = App.M[m.t] ? App.M[m.t](m) : '';
+    return '<div class="sheet-bg" data-a="bgclose"><div class="sheet"><div class="grab"></div>' + body + '</div></div>';
+  }
+  var openModal = App.openModal = function (m) { ui.modal = m; render(); };
+  var closeModal = App.closeModal = function () { ui.modal = null; render(); };
+
+  /* ---------- Entrées du journal ---------- */
+  function entryFromFood(food, g, slot) {
+    var m = P.macrosOf(food, g);
+    return { id: food.id, n: food.n, g: Math.round(g), k: Math.round(m.k), p: r1(m.p), c: r1(m.c), f: r1(m.f), s: slot };
+  }
+  App.entryFromFood = entryFromFood;
+  function pushRecent(id) {
+    S.recents = [id].concat(S.recents.filter(function (x) { return x !== id; })).slice(0, 14);
+  }
+  function planDayFor(date) {
+    if (!S.plan || S.plan.week !== E.mondayOf(date)) return null;
+    return S.plan.days[E.weekday(date)];
+  }
+
+  /* ---------- Vue : Aujourd'hui ---------- */
+  function ring(k, tk) {
+    var R = 54, C = 2 * Math.PI * R, pct = Math.min(1, k / Math.max(1, tk)), over = k > tk * 1.05;
+    return '<div class="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="' + R + '" fill="none" stroke="var(--surface2)" stroke-width="12"/>' +
+      '<circle cx="66" cy="66" r="' + R + '" fill="none" stroke="' + (over ? 'var(--warn)' : 'var(--accent)') + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+      '<div class="c"><b class="num">' + fr(Math.max(0, tk - k)) + '</b><span>' + (k > tk ? 'kcal en trop' : 'kcal restantes') + '</span></div></div>';
+  }
+  function macroBar(label, color, v, t) {
+    var pct = Math.min(100, t ? v / t * 100 : 0);
+    return '<div class="macro"><div class="h"><span><i class="dot" style="background:' + color + '"></i>' + label + '</span><span class="num">' + fr(v) + ' / ' + fr(t) + ' g</span></div>' +
+      '<div class="bar"><i style="width:' + pct.toFixed(0) + '%;background:' + color + '"></i></div></div>';
+  }
+
+  function alertsHtml() {
+    var list = E.alerts(S, E.today()).filter(function (a) { return !ui.dismissed[a.id]; }).slice(0, 2);
+    var out = list.map(function (a) {
+      var go = a.go ? '<button class="btn small" data-a="goalert" data-go="' + a.go + '">Voir</button>' : '';
+      return '<div class="banner' + (a.lvl === 'warn' ? ' warn' : '') + '"><div class="grow">' + esc(a.text) + '</div>' + go + '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + a.id + '" aria-label="Fermer">✕</button></div>';
+    }).join('');
+    if (E.checkinDue(S, E.today()) && !S.settings.auto && S.onboarded) out = '<div class="banner"><div class="grow">Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.</div><button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button></div>' + out;
+    return out;
+  }
+
+  App.V.today = function () {
+    var d = ui.date, t0 = E.today(), tg = E.dayTarget(S, d), tot = E.dayTotals(S, d), L = logOf(d) || { e: [] };
+    var isFuture = d > t0;
+    var h = '<div class="datebar"><button class="iconbtn" data-a="prevDay" aria-label="Jour précédent">‹</button>' +
+      '<div class="t" data-a="pickDay">' + esc(dlabel(d, true)) + (d === t0 ? '<div class="small muted" style="text-transform:none;font-weight:500">Aujourd’hui</div>' : '<div class="small muted" style="text-transform:none;font-weight:500"><a href="#" data-a="toToday">Revenir à aujourd’hui</a></div>') + '</div>' +
+      '<button class="iconbtn" data-a="nextDay" aria-label="Jour suivant">›</button></div>';
+    h += alertsHtml();
+    // type de jour
+    var tags = '<span class="tag' + (tg.type === 'refeed' ? ' warn' : '') + '">' + TYPES[tg.type] + '</span>';
+    if (L.resto) tags += ' <span class="tag gray">Restaurant</span>';
+    if (L.restoPlan) tags += ' <span class="tag gray">Resto prévu</span>';
+    if (L.skip) tags += ' <span class="tag gray">Non compté</span>';
+    if (tg.comp) tags += ' <span class="tag warn">−' + tg.comp + ' kcal (resto)</span>';
+    h += '<div class="row between mb"><div class="row wrap gap-s">' + tags + '</div><button class="btn small" data-a="openDay">Type de jour</button></div>';
+    // poids du jour
+    if (!S.weights[d] && d <= t0) {
+      h += '<div class="card"><h3>Poids du jour</h3><p class="muted small">À jeun, après les toilettes, idéalement chaque matin.</p><div class="row"><input id="tw" type="text" inputmode="decimal" placeholder="ex. 80,4" style="max-width:140px"><span class="muted">kg</span><button class="btn primary" data-a="saveTodayWeight">Enregistrer</button></div></div>';
+    }
+    // anneau + macros
+    h += '<div class="card"><div class="row" style="gap:16px">' + ring(tot.k, tg.kcal) + '<div class="grow">' +
+      '<div class="small muted">Objectif</div><div style="font-size:22px;font-weight:700" class="num">' + fr(tg.kcal) + ' <span class="small muted" style="font-weight:500">kcal</span></div>' +
+      '<div class="small muted mt-s">Consommé : <b class="num" style="color:var(--text)">' + fr(tot.k) + '</b> kcal</div></div></div>' +
+      '<div class="mt">' + macroBar('Protéines', 'var(--pc)', tot.p, tg.p) + macroBar('Glucides', 'var(--cc)', tot.c, tg.c) + macroBar('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>' +
+      '<div class="small muted">Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>';
+    // repas
+    var known = slotIds(), pd = planDayFor(d);
+    var groups = known.slice();
+    var extra = (L.e || []).filter(function (e) { return known.indexOf(e.s) < 0; });
+    if (extra.length) groups.push('_o');
+    groups.forEach(function (sid) {
+      var es = (L.e || []).map(function (e, i) { return { e: e, i: i }; }).filter(function (x) { return sid === '_o' ? known.indexOf(x.e.s) < 0 : x.e.s === sid; });
+      var sk = es.reduce(function (a, x) { return a + x.e.k; }, 0);
+      var planned = pd && pd.meals.filter(function (m) { return m.slot === sid; })[0];
+      h += '<div class="card meal"><div class="hd"><b>' + (sid === '_o' ? 'Autres' : SL[sid]) + '</b><span class="muted small num grow">' + (sk ? fr(sk) + ' kcal' : '') + '</span>' +
+        (sid !== '_o' ? '<button class="btn small soft" data-a="openAdd" data-slot="' + sid + '">+ Ajouter</button>' : '') + '</div>';
+      es.forEach(function (x) {
+        var e = x.e;
+        h += '<div class="entry" data-a="editEntry" data-i="' + x.i + '"><div class="n"><div>' + esc(e.n) + '</div><div class="tiny muted num">' + (e.g ? fr(e.g) + ' g · ' : '') + 'P ' + fr(e.p) + ' · G ' + fr(e.c) + ' · L ' + fr(e.f) + '</div></div><div class="num small"><b>' + fr(e.k) + '</b> kcal</div></div>';
+      });
+      if (!es.length && planned && sid !== '_o') {
+        h += '<div class="row between" style="padding-top:2px"><span class="small muted">Prévu : ' + esc(planned.items.map(function (it) { var f = P.foodById(S, it.id); return f ? f.n.replace(/ \(.*\)/, '') : ''; }).filter(Boolean).slice(0, 3).join(', ')) + '</span><button class="btn small" data-a="addPlanned" data-slot="' + sid + '">Ajouter le repas prévu</button></div>';
+      } else if (!es.length) h += '<div class="small muted">Rien pour l’instant.</div>';
+      h += '</div>';
+    });
+    // actions
+    h += '<div class="grid2"><button class="btn" data-a="openResto">🍽️ Repas au restaurant</button><button class="btn" data-a="copyYesterday">Copier la veille</button></div>';
+    if (isFuture) h += '<p class="small muted mt">Jour à venir : vous pouvez planifier un repas au restaurant depuis l’onglet Repas.</p>';
+    return h;
+  };
+
+  /* ---------- Vue : Repas (plan hebdomadaire) ---------- */
+  App.V.plan = function () {
+    var t0 = E.today(), mon = E.add(E.mondayOf(t0), 7 * ui.pw);
+    var h = '<h1>Plan de repas</h1>';
+    h += '<div class="seg mb"><button class="' + (ui.pw === 0 ? 'on' : '') + '" data-a="setPw" data-v="0">Cette semaine</button><button class="' + (ui.pw === 1 ? 'on' : '') + '" data-a="setPw" data-v="1">Semaine prochaine</button></div>';
+    var plan = S.plan && S.plan.week === mon ? S.plan : null;
+    var hasFoods = S.foods.some(function (f) { return f.en && f.r === 'P'; }) && S.foods.some(function (f) { return f.en && f.r === 'C'; });
+    h += '<div class="card"><div class="row between wrap"><div><b>Repas par jour</b></div><div class="row gap-s">' +
+      [3, 4, 5].map(function (n) { return '<button class="chip' + (S.profile.meals === n ? ' on' : '') + '" data-a="setMeals" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row between wrap mt"><div><b>Répéter les repas</b><div class="tiny muted">Pratique pour cuisiner à l’avance</div></div><div class="row gap-s">' +
+      [1, 2, 3].map(function (n) { return '<button class="chip' + (S.profile.repeat === n ? ' on' : '') + '" data-a="setRepeat" data-n="' + n + '">' + (n === 1 ? 'Non' : n + ' jours') + '</button>'; }).join('') + '</div></div></div>';
+    if (!hasFoods) h += '<div class="banner warn"><div class="grow">Cochez au moins une source de protéines et un féculent dans « Mes aliments ».</div><button class="btn small" data-a="goalert" data-go="foods">Ouvrir</button></div>';
+    if (!plan) {
+      h += '<div class="card center"><p><b>Pas encore de plan pour cette semaine.</b></p><p class="muted small">Le plan utilise uniquement les aliments que vous avez cochés et vise les objectifs de chaque jour (repos, réalimentation…).</p><button class="btn primary block" data-a="genPlan"' + (hasFoods ? '' : ' disabled') + '>Générer le plan</button></div>';
+      return h;
+    }
+    var idx = ui.planDay != null ? ui.planDay : (ui.pw === 0 ? E.weekday(t0) : 0);
+    h += '<div class="weekpills">' + plan.days.map(function (d, i) {
+      return '<button class="' + (i === idx ? 'on' : '') + (d.date === t0 ? ' today' : '') + '" data-a="planDay" data-i="' + i + '"><span>' + DAYL[i] + '</span><b>' + E.parse(d.date).getDate() + '</b></button>';
+    }).join('') + '</div>';
+    var day = plan.days[idx], tg = E.dayTarget(S, day.date), tot = P.dayPlanTotals(S, day.meals);
+    var rp = day.resto;
+    h += '<div class="card"><div class="row between"><div><b>' + esc(dlabel(day.date, true)) + '</b><div class="small muted"><span class="tag' + (tg.type === 'refeed' ? ' warn' : '') + '">' + TYPES[tg.type] + '</span></div></div>' +
+      '<div class="right"><div class="num"><b>' + fr(tot.k) + '</b> / ' + fr(tg.kcal) + ' kcal</div><div class="tiny muted num">P ' + fr(tot.p) + '/' + fr(tg.p) + ' · G ' + fr(tot.c) + '/' + fr(tg.c) + ' · L ' + fr(tot.f) + '/' + fr(tg.f) + '</div></div></div>';
+    if (rp) h += '<div class="banner mt" style="margin-bottom:0"><div class="grow">🍽️ Restaurant prévu (' + esc(SL[rp.slot].toLowerCase()) + ') : ' + fr(rp.k) + ' kcal environ. Les autres repas sont allégés en conséquence.</div><button class="btn small" data-a="clearRestoPlan" data-date="' + day.date + '">Retirer</button></div>';
+    h += '</div>';
+    day.meals.forEach(function (m, mi) {
+      var mt = P.mealTotals(S, m);
+      h += '<div class="card meal"><div class="hd"><b>' + SL[m.slot] + '</b><span class="muted small num grow">' + fr(mt.k) + ' kcal · ' + fr(mt.p) + ' g P</span></div>';
+      m.items.forEach(function (it) {
+        var f = P.foodById(S, it.id); if (!f) return;
+        var mm = P.macrosOf(f, it.g);
+        h += '<div class="item"><div class="grow">' + esc(f.n) + '<div class="tiny muted">' + esc(P.qtyText(f, it.g)) + '</div></div><div class="small muted num">' + fr(mm.k) + ' kcal</div></div>';
+      });
+      if (m.warn && m.warn.length) h += '<div class="small" style="color:var(--warn)">' + esc(m.warn.join(' · ')) + '</div>';
+      h += '<div class="row mt-s"><button class="btn small" data-a="swapMeal" data-di="' + idx + '" data-mi="' + mi + '">↻ Changer</button><button class="btn small soft" data-a="logMeal" data-di="' + idx + '" data-mi="' + mi + '">Ajouter au journal</button></div></div>';
+    });
+    h += '<div class="grid2"><button class="btn" data-a="openRestoPlan" data-date="' + day.date + '">🍽️ Planifier un resto</button><button class="btn" data-a="genPlan">Régénérer la semaine</button></div>';
+    h += '<p class="tiny muted mt">Poids des féculents et viandes : à peser <b>crus</b> sauf mention contraire. Les quantités sont arrondies, d’où de petits écarts avec l’objectif.</p>';
+    return h;
+  };
+
+  /* ---------- Vue : Courses ---------- */
+  App.V.groc = function () {
+    var h = '<h1>Liste de courses</h1>';
+    var plan = S.plan;
+    if (!plan) return h + '<div class="card center"><p>Générez d’abord un plan de repas : la liste de courses en découle automatiquement.</p><button class="btn primary" data-a="tab" data-t="plan">Aller au plan</button></div>';
+    var t0 = E.today();
+    h += '<div class="seg mb"><button class="' + (ui.grocAll ? 'on' : '') + '" data-a="grocAll" data-v="1">Semaine entière</button><button class="' + (!ui.grocAll ? 'on' : '') + '" data-a="grocAll" data-v="0">Jours restants</button></div>';
+    var list = P.groceryList(S, plan, ui.grocAll ? null : t0);
+    var secs = window.SECTIONS, total = 0, done = 0, any = false;
+    secs.forEach(function (sec) {
+      var items = (list[sec[0]] || []).slice();
+      var extras = sec[0] === 'au' ? S.grocery.extra.map(function (x, i) { return { extra: true, i: i, x: x }; }) : [];
+      if (!items.length && !extras.length) return;
+      any = true;
+      h += '<h2>' + sec[1] + '</h2><div class="card" style="padding:4px 14px">';
+      items.forEach(function (it) {
+        var key = plan.week + '|' + it.id, on = !!S.grocery.checked[key];
+        total++; if (on) done++;
+        h += '<div class="check' + (on ? ' done on' : '') + '" data-a="toggleCheck" data-key="' + esc(key) + '"><span class="box">✓</span><div class="grow nm">' + esc(it.food.n) + '</div><div class="small num muted">' + esc(P.qtyText(it.food, it.g)) + '</div></div>';
+      });
+      extras.forEach(function (ex) {
+        total++; if (ex.x.done) done++;
+        h += '<div class="check' + (ex.x.done ? ' done on' : '') + '" data-a="toggleExtra" data-i="' + ex.i + '"><span class="box">✓</span><div class="grow nm">' + esc(ex.x.n) + '</div><button class="iconbtn" data-a="delExtra" data-i="' + ex.i + '" aria-label="Supprimer">✕</button></div>';
+      });
+      h += '</div>';
+    });
+    if (!any) h += '<div class="card center muted">Aucun article pour cette période.</div>';
+    h += '<div class="card"><div class="row"><input id="gx" type="text" placeholder="Ajouter un article (ex. café)" class="grow"><button class="btn" data-a="addExtra">Ajouter</button></div></div>';
+    h += '<div class="grid2"><button class="btn" data-a="shareGroc">Partager / copier</button><button class="btn" data-a="uncheckAll">Tout décocher</button></div>';
+    h += '<p class="small muted mt center">' + done + ' / ' + total + ' article(s) cochés · Quantités pour la semaine du ' + esc(dlabel(plan.week)) + '</p>';
+    return h;
+  };
+
+  /* ---------- Vue : Poids ---------- */
+  function chartSvg(range) {
+    var ser = E.trendSeries(S.weights);
+    if (ser.length < 2) return '<p class="muted small center" style="padding:30px 0">Ajoutez au moins deux pesées pour voir la courbe de tendance.</p>';
+    var t0 = E.today(), from = range ? E.add(t0, -range) : '0000-00-00';
+    var pts = ser.filter(function (p) { return p.d >= from; });
+    if (pts.length < 2) pts = ser.slice(-2);
+    var W = 340, H = 200, pl = 36, pr = 8, pt = 10, pb = 24;
+    var x0 = E.num(pts[0].d), x1 = Math.max(E.num(pts[pts.length - 1].d), x0 + 1);
+    var vals = []; pts.forEach(function (p) { vals.push(p.w, p.t); });
+    var gw = S.profile.goalWeight; if (gw && gw > 0) vals.push(gw);
+    var lo = Math.min.apply(null, vals) - 0.5, hi = Math.max.apply(null, vals) + 0.5;
+    var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); };
+    var Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance">';
+    for (var i = 0; i <= 4; i++) {
+      var v = lo + (hi - lo) * i / 4, y = Y(v);
+      s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/><text x="' + (pl - 5) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>';
+    }
+    if (gw) s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(gw).toFixed(1) + '" y2="' + Y(gw).toFixed(1) + '" style="stroke:var(--warn)" stroke-dasharray="4 4" stroke-width="1.5"/>';
+    pts.forEach(function (p) { s += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.w).toFixed(1) + '" r="2.8" style="fill:var(--muted)" opacity=".55"/>'; });
+    s += '<polyline fill="none" style="stroke:var(--accent)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' ') + '"/>';
+    var mid = pts[Math.floor(pts.length / 2)];
+    s += '<text x="' + pl + '" y="' + (H - 6) + '">' + dlabel(pts[0].d).replace('.', '') + '</text><text x="' + X(mid.d).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + dlabel(mid.d).replace('.', '') + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dlabel(pts[pts.length - 1].d).replace('.', '') + '</text></svg>';
+    return s;
+  }
+  App.V.weight = function () {
+    var t0 = E.today(), ser = E.trendSeries(S.weights);
+    var h = '<h1>Poids</h1>';
+    h += '<div class="card"><h3>Nouvelle pesée</h3><div class="row wrap"><input id="wd" type="date" value="' + t0 + '" max="' + t0 + '" style="max-width:160px"><input id="wv" type="text" inputmode="decimal" placeholder="80,4" style="max-width:110px"><span class="muted">kg</span><button class="btn primary" data-a="saveWeight">Enregistrer</button></div></div>';
+    var cur = ser.length ? ser[ser.length - 1].t : null;
+    if (cur) {
+      var tr7 = E.trendAt(ser, E.add(t0, -7)), rt = E.rate(ser, t0, 14), ph = S.phase;
+      var tgt = ph.type === 'cut' || ph.type === 'minicut' ? -ph.rate : (ph.type === 'bulk' ? ph.rate : 0);
+      var est = S.targets;
+      h += '<div class="grid2 mb"><div class="stat"><b class="num">' + fr(cur, 1) + ' kg</b><span>Poids de tendance</span></div>' +
+        '<div class="stat"><b class="num">' + (tr7 != null && ser.length > 3 ? (cur - tr7 >= 0 ? '+' : '') + fr(cur - tr7, 2) + ' kg' : '—') + '</b><span>Tendance sur 7 jours</span></div>' +
+        '<div class="stat"><b class="num">' + (rt ? (rt.pctWk >= 0 ? '+' : '') + fr(rt.pctWk, 2) + ' %/sem' : '—') + '</b><span>Rythme réel (14 j)</span></div>' +
+        '<div class="stat"><b class="num">' + (tgt >= 0 ? '+' : '') + fr(tgt, 2) + ' %/sem</b><span>Rythme visé</span></div></div>';
+    }
+    h += '<div class="card"><div class="row between mb"><b>Tendance</b><div class="seg" style="width:190px"><button class="' + (ui.weightRange === 30 ? 'on' : '') + '" data-a="wRange" data-v="30">30 j</button><button class="' + (ui.weightRange === 90 ? 'on' : '') + '" data-a="wRange" data-v="90">90 j</button><button class="' + (ui.weightRange === 0 ? 'on' : '') + '" data-a="wRange" data-v="0">Tout</button></div></div>' + chartSvg(ui.weightRange) +
+      '<div class="legend mt-s"><span><i class="dot" style="background:var(--muted);opacity:.6"></i>Pesée du jour</span><span><i class="dot" style="background:var(--accent)"></i>Tendance (sans l’eau)</span>' + (S.profile.goalWeight ? '<span><i class="dot" style="background:var(--warn)"></i>Objectif</span>' : '') + '</div></div>';
+    h += '<div class="card flat"><h3>Pourquoi une tendance ?</h3><p class="small muted">Le poids du jour varie de 0,5 à 2 kg avec l’eau, le sel, les glucides (le glycogène retient ~3 g d’eau par gramme) et la digestion. La courbe verte lisse ces variations : c’est elle, et non la pesée brute, qui sert à ajuster vos objectifs.</p></div>';
+    var rows = Object.keys(S.weights).sort().reverse().slice(0, 12);
+    if (rows.length) {
+      h += '<h2>Dernières pesées</h2><div class="card" style="padding:4px 14px">';
+      rows.forEach(function (d) {
+        var p = ser.filter(function (x) { return x.d === d; })[0];
+        h += '<div class="item"><div class="grow">' + esc(dlabel(d)) + '</div><div class="num"><b>' + fr(S.weights[d], 1) + '</b> kg</div><div class="small muted num" style="width:64px;text-align:right">' + (p ? fr(p.t, 1) : '') + '</div><button class="iconbtn" data-a="delWeight" data-d="' + d + '" aria-label="Supprimer">✕</button></div>';
+      });
+      h += '</div><p class="tiny muted">Colonne de droite : tendance à cette date.</p>';
+    }
+    return h;
+  };
+
+  /* ---------- Modales (partie 1) ---------- */
+  function foodRowsHtml(m, q) {
+    var qn = norm(q || ''), list = S.foods.slice();
+    if (m.tab === 'mine') list = list.filter(function (f) { return f.en; });
+    if (qn) list = list.filter(function (f) { return norm(f.n).indexOf(qn) >= 0; });
+    else if (m.tab === 'mine') {
+      var rec = S.recents.map(function (id) { return P.foodById(S, id); }).filter(function (f) { return f && f.en; });
+      list = rec.concat(list.filter(function (f) { return rec.indexOf(f) < 0; }));
+    }
+    if (!list.length) return '<p class="muted small center" style="padding:16px 0">Aucun aliment. ' + (m.tab === 'mine' ? 'Essayez l’onglet « Tous » ou la saisie rapide.' : '') + '</p>';
+    return list.slice(0, 80).map(function (f) {
+      return '<div class="foodpick" data-a="pickFood" data-id="' + f.id + '"><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + fr(f.k) + ' kcal · P ' + fr(f.p, 1) + ' · G ' + fr(f.c, 1) + ' · L ' + fr(f.f, 1) + ' /100 g</div></div><span class="muted">›</span></div>';
+    }).join('');
+  }
+  App.M.add = function (m) {
+    var slot = m.slot, h = '<h2>Ajouter — ' + esc(SL[slot] || '') + '</h2>';
+    if (m.sel) {
+      var f = P.foodById(S, m.sel), g = m.g || f.pg;
+      var mm = P.macrosOf(f, g);
+      h += '<div class="card"><b>' + esc(f.n) + '</b><div class="tiny muted">' + fr(f.k) + ' kcal /100 g</div>' +
+        '<div class="row mt"><button class="btn" data-a="stepQty" data-d="-10">−10</button><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty" style="text-align:center"><span class="muted">g</span><button class="btn" data-a="stepQty" data-d="10">+10</button></div>' +
+        (f.pc ? '<div class="row mt-s"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
+        '<div class="mt num" id="qprev">' + qtyPrev(mm) + '</div></div>' +
+        '<div class="grid2"><button class="btn" data-a="unpick">Retour</button><button class="btn primary" data-a="addEntry">Ajouter</button></div>';
+      return h;
+    }
+    h += '<div class="seg mb"><button class="' + (m.tab === 'mine' ? 'on' : '') + '" data-a="addTab" data-v="mine">Mes aliments</button><button class="' + (m.tab === 'all' ? 'on' : '') + '" data-a="addTab" data-v="all">Tous</button><button class="' + (m.tab === 'quick' ? 'on' : '') + '" data-a="addTab" data-v="quick">Saisie rapide</button></div>';
+    if (m.tab === 'quick') {
+      h += '<label class="field"><span>Nom (facultatif)</span><input id="qn" type="text" placeholder="ex. Part de gâteau"></label><div class="grid2"><label class="field"><span>Calories (kcal)</span><input id="qk" type="text" inputmode="decimal"></label><label class="field"><span>Protéines (g)</span><input id="qpp" type="text" inputmode="decimal"></label><label class="field"><span>Glucides (g)</span><input id="qc" type="text" inputmode="decimal"></label><label class="field"><span>Lipides (g)</span><input id="qf" type="text" inputmode="decimal"></label></div><p class="tiny muted">Si les calories sont vides, elles sont calculées à partir des macros.</p><button class="btn primary block" data-a="addQuick">Ajouter</button>';
+    } else {
+      h += '<input id="fq" type="search" placeholder="Rechercher un aliment…" data-i="fq" autocomplete="off"><div id="frows" class="mt">' + foodRowsHtml(m, '') + '</div>';
+    }
+    return h;
+  };
+  function qtyPrev(mm) { return fr(mm.k) + ' kcal · P ' + fr(mm.p, 1) + ' g · G ' + fr(mm.c, 1) + ' g · L ' + fr(mm.f, 1) + ' g'; }
+  App.M.edit = function (m) {
+    var e = (logOf(m.date) || { e: [] }).e[m.i]; if (!e) return '';
+    return '<h2>' + esc(e.n) + '</h2><div class="num muted mb">' + fr(e.k) + ' kcal · P ' + fr(e.p, 1) + ' · G ' + fr(e.c, 1) + ' · L ' + fr(e.f, 1) + '</div>' +
+      (e.g ? '<label class="field"><span>Quantité (g)</span><input id="eg" type="text" inputmode="decimal" value="' + e.g + '"></label>' : '<p class="small muted">Saisie rapide : supprimez et recréez pour la modifier.</p>') +
+      '<div class="grid2">' + '<button class="btn danger" data-a="delEntry">Supprimer</button>' + (e.g ? '<button class="btn primary" data-a="saveEntry">Enregistrer</button>' : '<button class="btn" data-a="closeModal">Fermer</button>') + '</div>';
+  };
+  App.M.day = function (m) {
+    var L = logOf(m.date) || {}, cur = L.type || 'auto';
+    var opts = [['auto', 'Automatique'], ['train', 'Entraînement'], ['rest', 'Repos'], ['refeed', 'Réalimentation'], ['normal', 'Normal (cible de base)']];
+    return '<h2>Type de jour</h2><p class="small muted">Change l’objectif de cette journée uniquement. Le bilan hebdomadaire continue d’utiliser vos apports réels.</p>' +
+      opts.map(function (o) { return '<button class="list-btn" data-a="setDayType" data-v="' + o[0] + '"><b>' + o[1] + '</b>' + (cur === o[0] ? '<span class="go">✓</span>' : '') + '</button>'; }).join('') +
+      '<label class="check' + (L.skip ? ' on' : '') + '" data-a="toggleSkip" style="border:0"><span class="box">✓</span><div class="grow">Ne pas compter ce jour<div class="tiny muted">Journée incomplète ou non notée : exclue de l’analyse de dépense.</div></div></label>';
+  };
+  var RESTO = window.RESTO_PRESETS;
+  App.M.resto = function (m) {
+    var slots = slotIds().filter(function (s) { return true; });
+    var h = '<h2>' + (m.plan ? 'Planifier un restaurant' : 'Repas au restaurant') + '</h2>' +
+      '<p class="small muted">' + (m.plan ? 'Le plan de la journée sera recalculé en laissant la place à ce repas.' : 'Choisissez une estimation proche. Si la journée dépasse nettement l’objectif, les 2 jours suivants sont légèrement allégés (jamais plus de 250 kcal/jour).') + '</p>' +
+      '<div class="row wrap gap-s mb">' + slots.map(function (s) { return '<button class="chip' + (m.slot === s ? ' on' : '') + '" data-a="restoSlot" data-s="' + s + '">' + SL[s] + '</button>'; }).join('') + '</div>' +
+      '<div class="seg mb"><button class="' + (m.size === 0.8 ? 'on' : '') + '" data-a="restoSize" data-v="0.8">Petit</button><button class="' + (m.size === 1 ? 'on' : '') + '" data-a="restoSize" data-v="1">Normal</button><button class="' + (m.size === 1.25 ? 'on' : '') + '" data-a="restoSize" data-v="1.25">Copieux</button></div>';
+    RESTO.forEach(function (r, i) {
+      h += '<button class="list-btn" data-a="pickResto" data-i="' + i + '"><div class="grow"><b>' + esc(r.n) + '</b><div class="tiny muted num">≈ ' + fr(r.k * m.size) + ' kcal · P ' + fr(r.p * m.size) + ' · G ' + fr(r.c * m.size) + ' · L ' + fr(r.f * m.size) + '</div></div><span class="go">+</span></button>';
+    });
+    h += '<h3 class="mt">Estimation personnalisée</h3><div class="grid4"><label class="field"><span>kcal</span><input id="rk" type="text" inputmode="decimal"></label><label class="field"><span>P (g)</span><input id="rp" type="text" inputmode="decimal"></label><label class="field"><span>G (g)</span><input id="rc" type="text" inputmode="decimal"></label><label class="field"><span>L (g)</span><input id="rf" type="text" inputmode="decimal"></label></div><button class="btn block" data-a="pickRestoCustom">Valider</button>';
+    return h;
+  };
+
+  /* ---------- Actions ---------- */
+  var A = App.A;
+  A.tab = function (el) { ui.tab = el.dataset.t; ui.sub = null; render(); };
+  A.prevDay = function () { ui.date = E.add(ui.date, -1); render(); };
+  A.nextDay = function () { ui.date = E.add(ui.date, 1); render(); };
+  A.toToday = function (el, e) { e.preventDefault(); ui.date = E.today(); render(); };
+  A.dismiss = function (el) { ui.dismissed[el.dataset.id] = 1; render(); };
+  A.goalert = function (el) {
+    var g = el.dataset.go;
+    if (g === 'weight') { ui.tab = 'weight'; ui.sub = null; }
+    else { ui.tab = 'more'; ui.sub = g === 'phase' ? 'modes' : g; }
+    render();
+  };
+  A.bgclose = function (el, e) { if (e.target === el) closeModal(); };
+  A.closeModal = closeModal;
+
+  function saveWeightValue(date, val) {
+    var w = parseNum(val);
+    if (!(w >= 30 && w <= 300)) { toast('Poids invalide (30 à 300 kg).'); return false; }
+    S.weights[date] = Math.round(w * 10) / 10;
+    commit(); return true;
+  }
+  A.saveTodayWeight = function () { if (saveWeightValue(ui.date, $('tw').value)) toast('Poids enregistré'); };
+  A.saveWeight = function () { var d = $('wd').value || E.today(); if (saveWeightValue(d, $('wv').value)) toast('Poids enregistré'); };
+  A.delWeight = function (el) { delete S.weights[el.dataset.d]; commit(); };
+  A.wRange = function (el) { ui.weightRange = +el.dataset.v; render(); };
+
+  A.openAdd = function (el) { openModal({ t: 'add', slot: el.dataset.slot, date: ui.date, tab: 'mine' }); };
+  A.addTab = function (el) { ui.modal.tab = el.dataset.v; ui.modal.sel = null; render(); };
+  A.pickFood = function (el) { ui.modal.sel = el.dataset.id; ui.modal.g = null; render(); };
+  A.unpick = function () { ui.modal.sel = null; render(); };
+  A.stepQty = function (el) {
+    var g = Math.max(0, (parseNum($('qg').value) || 0) + (+el.dataset.d));
+    $('qg').value = g; App.I.qty($('qg'));
+  };
+  App.I.fq = function (el) { var m = ui.modal; $('frows').innerHTML = foodRowsHtml(m, el.value); };
+  App.I.qty = function (el) {
+    var f = P.foodById(S, ui.modal.sel), g = parseNum($('qg').value) || 0;
+    if (f.pc && $('qp')) $('qp').value = r1(g / f.pc);
+    $('qprev').textContent = qtyPrev(P.macrosOf(f, g));
+  };
+  App.I.qtyp = function (el) {
+    var f = P.foodById(S, ui.modal.sel), n = parseNum(el.value) || 0, g = Math.round(n * f.pc);
+    $('qg').value = g; $('qprev').textContent = qtyPrev(P.macrosOf(f, g));
+  };
+  A.addEntry = function () {
+    var m = ui.modal, f = P.foodById(S, m.sel), g = parseNum($('qg').value);
+    if (!(g > 0)) { toast('Quantité invalide'); return; }
+    var L = logOf(m.date, true);
+    L.e.push(entryFromFood(f, g, m.slot));
+    pushRecent(f.id);
+    ui.modal = null; commit(); toast('Ajouté : ' + f.n);
+  };
+  A.addQuick = function () {
+    var m = ui.modal, k = parseNum($('qk').value), p = parseNum($('qpp').value) || 0, c = parseNum($('qc').value) || 0, f = parseNum($('qf').value) || 0;
+    if (!(k > 0)) k = 4 * p + 4 * c + 9 * f;
+    if (!(k > 0)) { toast('Indiquez des calories ou des macros'); return; }
+    logOf(m.date, true).e.push({ n: ($('qn').value || '').trim() || 'Saisie rapide', g: 0, k: Math.round(k), p: r1(p), c: r1(c), f: r1(f), s: m.slot });
+    ui.modal = null; commit(); toast('Ajouté');
+  };
+  A.editEntry = function (el) { openModal({ t: 'edit', date: ui.date, i: +el.dataset.i }); };
+  A.delEntry = function () { var m = ui.modal; logOf(m.date).e.splice(m.i, 1); ui.modal = null; commit(); };
+  A.saveEntry = function () {
+    var m = ui.modal, e = logOf(m.date).e[m.i], g = parseNum($('eg').value);
+    if (!(g > 0)) { toast('Quantité invalide'); return; }
+    var r = g / e.g; e.k = Math.round(e.k * r); e.p = r1(e.p * r); e.c = r1(e.c * r); e.f = r1(e.f * r); e.g = Math.round(g);
+    ui.modal = null; commit();
+  };
+  A.addPlanned = function (el) {
+    var d = ui.date, pd = planDayFor(d), slot = el.dataset.slot;
+    var meal = pd && pd.meals.filter(function (m) { return m.slot === slot; })[0]; if (!meal) return;
+    addMealToLog(d, meal); commit(); toast('Repas ajouté');
+  };
+  function addMealToLog(date, meal) {
+    var L = logOf(date, true);
+    meal.items.forEach(function (it) { var f = P.foodById(S, it.id); if (f) L.e.push(entryFromFood(f, it.g, meal.slot)); });
+  }
+  A.copyYesterday = function () {
+    var y = logOf(E.add(ui.date, -1));
+    if (!y || !y.e.length) { toast('Rien à copier hier'); return; }
+    var L = logOf(ui.date, true);
+    y.e.forEach(function (e) { L.e.push(JSON.parse(JSON.stringify(e))); });
+    commit(); toast('Journée d’hier copiée');
+  };
+  A.openDay = function () { openModal({ t: 'day', date: ui.date }); };
+  A.setDayType = function (el) {
+    var L = logOf(ui.date, true), v = el.dataset.v;
+    if (v === 'auto') delete L.type; else L.type = v;
+    ui.modal = null; commit();
+  };
+  A.toggleSkip = function () { var L = logOf(ui.date, true); L.skip = !L.skip; if (!L.skip) delete L.skip; ui.modalKeep = true; render(); save(); };
+  A.openResto = function () { openModal({ t: 'resto', date: ui.date, slot: slotIds().indexOf('d') >= 0 ? 'd' : slotIds()[slotIds().length - 1], size: 1 }); };
+  A.openRestoPlan = function (el) { openModal({ t: 'resto', plan: true, date: el.dataset.date, slot: 'd', size: 1 }); };
+  A.restoSlot = function (el) { ui.modal.slot = el.dataset.s; ui.modalKeep = true; render(); };
+  A.restoSize = function (el) { ui.modal.size = +el.dataset.v; ui.modalKeep = true; render(); };
+  function applyResto(m, r) {
+    if (m.plan) {
+      var L = logOf(m.date, true); L.restoPlan = { slot: m.slot, k: Math.round(r.k), p: Math.round(r.p), c: Math.round(r.c), f: Math.round(r.f), n: r.n };
+      if (S.plan && S.plan.week === E.mondayOf(m.date)) {
+        var i = E.weekday(m.date); S.plan.days[i] = P.generateDay(S, m.date, S.plan.seed, i);
+      }
+      ui.modal = null; commit(); toast('Resto planifié — plan du jour recalculé');
+    } else {
+      var L2 = logOf(m.date, true);
+      L2.e.push({ n: 'Restaurant — ' + r.n, g: 0, k: Math.round(r.k), p: r1(r.p), c: r1(r.c), f: r1(r.f), s: m.slot, x: 1 });
+      L2.resto = true;
+      ui.modal = null; commit(); toast('Repas restaurant ajouté');
+    }
+  }
+  A.pickResto = function (el) {
+    var m = ui.modal, r = RESTO[+el.dataset.i], s = m.size;
+    applyResto(m, { n: r.n, k: r.k * s, p: r.p * s, c: r.c * s, f: r.f * s });
+  };
+  A.pickRestoCustom = function () {
+    var k = parseNum($('rk').value), p = parseNum($('rp').value) || 0, c = parseNum($('rc').value) || 0, f = parseNum($('rf').value) || 0;
+    if (!(k > 0)) k = 4 * p + 4 * c + 9 * f;
+    if (!(k > 0)) { toast('Indiquez au moins les calories'); return; }
+    if (!p && !c && !f) { p = k * 0.2 / 4; c = k * 0.45 / 4; f = k * 0.35 / 9; }
+    applyResto(ui.modal, { n: 'estimation perso', k: k, p: p, c: c, f: f });
+  };
+  A.clearRestoPlan = function (el) {
+    var d = el.dataset.date, L = logOf(d); if (L) delete L.restoPlan;
+    if (S.plan && S.plan.week === E.mondayOf(d)) { var i = E.weekday(d); S.plan.days[i] = P.generateDay(S, d, S.plan.seed, i); }
+    commit();
+  };
+
+  /* Plan */
+  A.setPw = function (el) { ui.pw = +el.dataset.v; ui.planDay = null; render(); };
+  A.planDay = function (el) { ui.planDay = +el.dataset.i; render(); };
+  A.setMeals = function (el) { S.profile.meals = +el.dataset.n; commit(); toast('Régénérez le plan pour appliquer'); };
+  A.setRepeat = function (el) { S.profile.repeat = +el.dataset.n; commit(); toast('Régénérez le plan pour appliquer'); };
+  A.genPlan = function () {
+    var mon = E.add(E.mondayOf(E.today()), 7 * ui.pw);
+    var seed = S.plan && S.plan.week === mon ? S.plan.seed + 1 : (S.plan ? S.plan.seed + 1 : 1);
+    S.plan = P.generate(S, mon, seed);
+    S.grocery.checked = {};
+    commit(); toast('Plan généré');
+  };
+  A.swapMeal = function (el) {
+    P.regenMeal(S, S.plan, +el.dataset.di, +el.dataset.mi); commit();
+  };
+  A.logMeal = function (el) {
+    var day = S.plan.days[+el.dataset.di], meal = day.meals[+el.dataset.mi];
+    addMealToLog(day.date, meal); commit(); toast('Ajouté au journal du ' + dlabel(day.date));
+  };
+
+  /* Courses */
+  A.grocAll = function (el) { ui.grocAll = el.dataset.v === '1'; render(); };
+  A.toggleCheck = function (el) { var k = el.dataset.key; if (S.grocery.checked[k]) delete S.grocery.checked[k]; else S.grocery.checked[k] = 1; commit(); };
+  A.toggleExtra = function (el) { var x = S.grocery.extra[+el.dataset.i]; x.done = !x.done; commit(); };
+  A.delExtra = function (el, e) { e.stopPropagation(); S.grocery.extra.splice(+el.dataset.i, 1); commit(); };
+  A.addExtra = function () { var v = ($('gx').value || '').trim(); if (!v) return; S.grocery.extra.push({ n: v, done: false }); commit(); };
+  A.uncheckAll = function () { S.grocery.checked = {}; S.grocery.extra.forEach(function (x) { x.done = false; }); commit(); };
+  A.shareGroc = function () {
+    var list = P.groceryList(S, S.plan, ui.grocAll ? null : E.today()), txt = 'Liste de courses\n';
+    window.SECTIONS.forEach(function (sec) {
+      var items = list[sec[0]] || [], ex = sec[0] === 'au' ? S.grocery.extra : [];
+      if (!items.length && !ex.length) return;
+      txt += '\n' + sec[1].toUpperCase() + '\n';
+      items.forEach(function (it) { txt += '- ' + it.food.n + ' : ' + P.qtyText(it.food, it.g) + '\n'; });
+      ex.forEach(function (x) { txt += '- ' + x.n + '\n'; });
+    });
+    if (navigator.share) navigator.share({ title: 'Liste de courses', text: txt }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Liste copiée'); }, function () { toast('Copie impossible'); });
+    else toast('Partage non disponible');
+  };
+
+  /* Délégation d'événements */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]'); if (!el) return;
+    var fn = A[el.dataset.a]; if (fn) fn(el, e);
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (el.dataset && el.dataset.i && App.I[el.dataset.i]) App.I[el.dataset.i](el, e);
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (el.dataset && el.dataset.c && App.I[el.dataset.c]) App.I[el.dataset.c](el, e);
+  });
+})();
