@@ -193,42 +193,68 @@
     return origFoods().replace('</p>', '</p><button class="btn block mb" data-a="openScan">📷 Scanner un code-barres</button>');
   };
 
-  /* Fermeture d'une fenêtre en la faisant glisser vers le bas (poignée ou titre) */
+  /* Fermeture d'une fenêtre en la faisant glisser vers le bas (poignée ou titre).
+     Événements tactiles (iPhone) + souris ; le fond est verrouillé tant qu'une fenêtre est ouverte. */
   var sw = document.createElement('style');
   sw.textContent = '.sheet .grab{position:relative;touch-action:none;cursor:grab}' +
-    '.sheet .grab::after{content:"";position:absolute;left:-90px;right:-90px;top:-12px;bottom:-18px}' +
-    '.sheet > h2{touch-action:none}';
+    '.sheet .grab::after{content:"";position:absolute;left:-16px;right:-16px;top:-10px;bottom:-24px}' +
+    '.sheet > h2{touch-action:none;user-select:none;-webkit-user-select:none}' +
+    '.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
+    'body.modal-open #view{overflow:hidden !important}';
   document.head.appendChild(sw);
+  new MutationObserver(function () { document.body.classList.toggle('modal-open', !!document.querySelector('.sheet-bg')); })
+    .observe($('app'), { childList: true });
+
   var drag = null;
-  document.addEventListener('pointerdown', function (e) {
-    var h = e.target.closest && e.target.closest('.sheet .grab, .sheet > h2');
-    if (!h) return;
+  function handleOf(t) { return t && t.closest ? t.closest('.sheet .grab, .sheet > h2') : null; }
+  function startDrag(h, y, id) {
     var sheet = h.closest('.sheet'); if (!sheet) return;
-    drag = { y0: e.clientY, t0: Date.now(), dy: 0, sheet: sheet, bg: sheet.parentNode, id: e.pointerId, el: h };
+    drag = { y0: y, t0: Date.now(), dy: 0, sheet: sheet, bg: sheet.parentNode, id: id };
     sheet.style.animation = 'none'; sheet.style.transition = 'none';
-    try { h.setPointerCapture(e.pointerId); } catch (x) {}
-  });
-  document.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag.dy = Math.max(0, e.clientY - drag.y0);
+  }
+  function moveDrag(y) {
+    drag.dy = Math.max(0, y - drag.y0);
     drag.sheet.style.transform = 'translateY(' + drag.dy + 'px)';
     drag.bg.style.background = 'rgba(10,16,13,' + Math.max(0.1, 0.5 - drag.dy / 700) + ')';
-  });
-  function endDrag(e) {
-    if (!drag || (e && e.pointerId !== drag.id)) return;
+  }
+  function endDrag() {
+    if (!drag) return;
     var d = drag; drag = null;
     var v = d.dy / Math.max(1, Date.now() - d.t0);
-    if (d.dy > 110 || (d.dy > 40 && v > 0.6)) {
+    if (d.dy > 100 || (d.dy > 35 && v > 0.5)) {
       d.sheet.style.transition = 'transform .18s ease-in';
       d.sheet.style.transform = 'translateY(105%)';
       d.bg.style.transition = 'background .18s'; d.bg.style.background = 'rgba(10,16,13,0)';
-      setTimeout(App.closeModal, 170);
+      setTimeout(App.closeModal, 180);
     } else {
       d.sheet.style.transition = 'transform .15s ease-out'; d.sheet.style.transform = '';
       d.bg.style.background = '';
     }
   }
-  document.addEventListener('pointerup', endDrag);
-  document.addEventListener('pointercancel', endDrag);
+  /* tactile */
+  document.addEventListener('touchstart', function (e) {
+    var h = handleOf(e.target); if (!h || e.touches.length !== 1) return;
+    startDrag(h, e.touches[0].clientY, 'touch');
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!drag || drag.id !== 'touch') return;
+    e.preventDefault(); moveDrag(e.touches[0].clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', function () { if (drag && drag.id === 'touch') endDrag(); });
+  document.addEventListener('touchcancel', function () { if (drag && drag.id === 'touch') endDrag(); });
+  /* souris */
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    var h = handleOf(e.target); if (!h) return;
+    startDrag(h, e.clientY, 'mouse');
+  });
+  document.addEventListener('pointermove', function (e) { if (drag && drag.id === 'mouse') moveDrag(e.clientY); });
+  document.addEventListener('pointerup', function () { if (drag && drag.id === 'mouse') endDrag(); });
+
+  /* À la mise à jour de l'application, recharge une seule fois quand le nouveau service worker prend la main. */
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    var reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (reloaded) return; reloaded = true; location.reload(); });
+  }
   App.render();
 })();
