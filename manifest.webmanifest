@@ -1,6 +1,6 @@
 {
-  "name": "NutriMuscu — suivi nutritionnel",
-  "short_name": "NutriMuscu",
+  "name": "CalTracker — suivi nutritionnel",
+  "short_name": "CalTracker",
   "description": "Suivi nutritionnel pour la musculation, 100 % hors ligne.",
   "lang": "fr",
   "start_url": "./index.html",
@@ -8,8 +8,8 @@
   "id": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f3f6fc",
-  "theme_color": "#1f5bff",
+  "background_color": "#050505",
+  "theme_color": "#050505",
   "categories": ["health", "fitness", "lifestyle"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

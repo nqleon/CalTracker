@@ -1,5 +1,5 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'nutrimuscu-v4';
+const VERSION = 'caltracker-v5';
 const ASSETS = [
   './', './index.html', './style.css', './foods.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',

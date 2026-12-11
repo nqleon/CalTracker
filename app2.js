@@ -1,4 +1,4 @@
-/* NutriMuscu — interface (partie 2 : Plus, bilan, modes, aliments, profil, données, guide, démarrage) */
+/* CalTracker — interface (partie 2 : Plus, bilan, modes, aliments, profil, données, guide, démarrage) */
 (function () {
   'use strict';
   var App = window.App, E = App.E, P = App.P, S = App.S, ui = App.ui, A = App.A, V = App.V, M = App.M, I = App.I;
@@ -44,7 +44,7 @@
     items.forEach(function (it) {
       h += '<button class="list-btn" data-a="sub" data-s="' + it[0] + '"><span class="ic">' + it[1] + '</span><div class="grow"><b>' + it[2] + '</b><div class="small muted">' + it[3] + '</div></div><span class="go">›</span></button>';
     });
-    h += '<p class="tiny muted center mt">NutriMuscu · toutes les données restent sur cet appareil</p>';
+    h += '<p class="tiny muted center mt">CalTracker · toutes les données restent sur cet appareil</p>';
     return h;
   };
   A.sub = function (el) { ui.sub = el.dataset.s; ui.f = {}; render(); };
@@ -329,10 +329,10 @@
     a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  A.exportFile = function () { download('nutrimuscu-sauvegarde-' + stamp() + '.json', exportJson(), 'application/json'); markExport(); commit(); toast('Sauvegarde exportée'); };
+  A.exportFile = function () { download('caltracker-sauvegarde-' + stamp() + '.json', exportJson(), 'application/json'); markExport(); commit(); toast('Sauvegarde exportée'); };
   A.exportShare = function () {
-    var file = new File([exportJson()], 'nutrimuscu-sauvegarde-' + stamp() + '.json', { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Sauvegarde NutriMuscu' }).then(function () { markExport(); commit(); toast('Sauvegarde partagée'); }).catch(function () {});
+    var file = new File([exportJson()], 'caltracker-sauvegarde-' + stamp() + '.json', { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Sauvegarde CalTracker' }).then(function () { markExport(); commit(); toast('Sauvegarde partagée'); }).catch(function () {});
     else toast('Partage de fichier non disponible : utilisez « Exporter ».');
   };
   A.exportCopy = function () {
@@ -404,7 +404,7 @@
     if (!o.d) o.d = { sex: 'm', age: '', height: '', weight: '', activity: 1.55, bf: '', mode: 'cut', rate: 0.6, goal: '', sel: null };
     var d = o.d;
     if (st === 0) {
-      h += '<h1>Bienvenue 👋</h1><p>NutriMuscu vous aide à <b>manger pour progresser</b> en musculation : objectifs calculés pour vous, ajustés chaque semaine d’après vos résultats réels.</p>' +
+      h += '<h1>Bienvenue 👋</h1><p>CalTracker vous aide à <b>manger pour progresser</b> en musculation : objectifs calculés pour vous, ajustés chaque semaine d’après vos résultats réels.</p>' +
         '<div class="card"><p>✔ Fonctionne <b>sans connexion</b>, sans compte</p><p>✔ Données <b>uniquement sur votre téléphone</b></p><p>✔ Protéines et lipides stables, glucides qui s’adaptent</p><p style="margin:0">✔ Plan de repas, courses, tendance de poids</p></div>' +
         '<p class="small muted">Outil pour adultes en bonne santé, ne remplace pas un avis médical. Déconseillé en cas de troubles alimentaires, de grossesse ou de pathologie sans avis d’un professionnel.</p><button class="btn primary block" data-a="onbNext">Commencer</button>';
     } else if (st === 1) {
