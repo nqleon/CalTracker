@@ -1,0 +1,196 @@
+/* NutriMuscu — scan de code-barres (Open Food Facts). Module autonome, chargé après app2.js. */
+(function () {
+  'use strict';
+  var App = window.App; if (!App) return;
+  var E = App.E, P = App.P, S = App.S, ui = App.ui, A = App.A, M = App.M, V = App.V;
+  var esc = App.esc, $ = App.$, parseNum = App.parseNum, toast = App.toast;
+  var scan = { stream: null, reader: null, raf: 0, timer: 0, busy: false, ctx: null, det: null };
+
+  /* styles propres au scanner */
+  var st = document.createElement('style');
+  st.textContent = '.scanbox{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:4/3;margin-bottom:10px}' +
+    '.scanbox video{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.scanbox .ret{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:2px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}' +
+    '.scanbox .ret i{position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ff4d4d;animation:scl 1.6s ease-in-out infinite alternate}' +
+    '@keyframes scl{from{top:18%}to{top:82%}}';
+  document.head.appendChild(st);
+
+  function setStatus(msg) { var el = $('scs'); if (el) el.textContent = msg; }
+
+  function stop() {
+    cancelAnimationFrame(scan.raf); clearInterval(scan.timer);
+    if (scan.reader) { try { scan.reader.reset(); } catch (e) {} scan.reader = null; }
+    if (scan.stream) { scan.stream.getTracks().forEach(function (t) { t.stop(); }); scan.stream = null; }
+    var v = $('scv'); if (v) v.srcObject = null;
+    scan.det = null; scan.busy = false;
+  }
+
+  function loadZX() {
+    return new Promise(function (res, rej) {
+      if (window.ZXing) return res();
+      var s = document.createElement('script'); s.src = 'zxing.min.js';
+      s.onload = res; s.onerror = function () { rej(new Error('zxing')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function fail(err) {
+    stop();
+    var n = err && err.name;
+    setStatus(n === 'NotAllowedError' || n === 'SecurityError'
+      ? 'Accès à la caméra refusé. Autorisez-la dans les réglages du navigateur, ou saisissez le code ci-dessous.'
+      : 'Caméra indisponible. Saisissez le code à la main ci-dessous.');
+  }
+
+  function startScan() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Caméra indisponible ici. Saisissez le code à la main.'); return; }
+    setStatus('Démarrage de la caméra…');
+    scan.timer = setInterval(function () { if (!$('scv')) stop(); }, 400); // coupe la caméra si la fenêtre est fermée
+    var nativeOk = ('BarcodeDetector' in window && BarcodeDetector.getSupportedFormats)
+      ? BarcodeDetector.getSupportedFormats().then(function (f) { return f.indexOf('ean_13') >= 0; }) : Promise.resolve(false);
+    nativeOk.then(function (ok) { return ok ? startNative() : startZX(); }).catch(fail);
+  }
+
+  function constraints() { return { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }; }
+
+  /* Flux caméra commun : une boucle décode une image toutes les ~150 ms (détecteur natif ou ZXing). */
+  function startStream(makeDecoder) {
+    return navigator.mediaDevices.getUserMedia(constraints()).then(function (stream) {
+      var v = $('scv');
+      if (!v) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      scan.stream = stream; v.srcObject = stream;
+      return v.play().catch(function () {}).then(function () { return makeDecoder(); }).then(function (decode) {
+        scan.det = decode;
+        setStatus('Placez le code-barres dans le cadre.');
+        (function loop() {
+          if (!scan.det) return;
+          var vv = $('scv');
+          if (!vv) return;
+          Promise.resolve(vv.videoWidth ? decode(vv) : null).then(function (code) { if (code) found(code); }).catch(function () {})
+            .then(function () { if (scan.det) scan.raf = setTimeout(loop, 150); });
+        })();
+      });
+    });
+  }
+
+  function startNative() {
+    return startStream(function () {
+      var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+      return function (v) { return det.detect(v).then(function (r) { return r.length ? r[0].rawValue : null; }); };
+    });
+  }
+
+  function startZX() {
+    return loadZX().then(function () {
+      return startStream(function () {
+        var Z = window.ZXing, hints = new Map(), mfr = new Z.MultiFormatReader(), cv = document.createElement('canvas');
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+        hints.set(Z.DecodeHintType.TRY_HARDER, true);
+        mfr.setHints(hints);
+        return function (v) {
+          var w = v.videoWidth, h = v.videoHeight;
+          if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+          cv.getContext('2d').drawImage(v, 0, 0, w, h);
+          try {
+            var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)));
+            return mfr.decodeWithState(bmp).getText();
+          } catch (e) { return null; }
+        };
+      });
+    });
+  }
+
+  function found(code) {
+    code = String(code || '').replace(/\D/g, '');
+    if (scan.busy) return;
+    if (!/^\d{8,14}$/.test(code)) { setStatus('Code non valide, réessayez.'); return; }
+    scan.busy = true; stop(); scan.busy = true;
+    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+    lookup(code);
+  }
+
+  function same(a, b) { return String(a).replace(/^0+/, '') === String(b).replace(/^0+/, ''); }
+
+  function lookup(code) {
+    var loc = S.foods.filter(function (f) { return f.bc && same(f.bc, code); })[0];
+    var ctx = scan.ctx;
+    if (loc) {
+      loc.en = true; App.save();
+      if (ctx) App.openModal({ t: 'add', slot: ctx.slot, date: ctx.date, tab: 'mine', sel: loc.id });
+      else { ui.modal = null; App.commit(); toast('Déjà dans vos aliments : ' + loc.n); }
+      return;
+    }
+    setStatus('Recherche du produit…');
+    if (navigator.onLine === false) return openForm(code, null, 'Pas de connexion : saisissez les valeurs de l’emballage (elles seront gardées pour la prochaine fois).');
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
+    fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=code,product_name,product_name_fr,brands,nutriments,serving_quantity', ctl ? { signal: ctl.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (j) { clearTimeout(to); if (j && j.status === 1 && j.product) openForm(code, j.product); else openForm(code, null, 'Produit absent d’Open Food Facts : saisissez les valeurs de l’emballage.'); })
+      .catch(function () { clearTimeout(to); openForm(code, null, 'Recherche impossible (réseau) : saisissez les valeurs de l’emballage.'); });
+  }
+
+  function num100(n, k) { var v = n[k + '_100g']; v = typeof v === 'number' ? v : parseFloat(v); return isFinite(v) ? v : null; }
+  function openForm(code, prod, msg) {
+    var f = { n: '', s: 'au', r: 'C', k: '', p: '', c: '', f: '', pg: 100, sl: 'bms', en: true, bc: code };
+    if (prod) {
+      var n = prod.nutriments || {}, k = num100(n, 'energy-kcal');
+      if (k == null) { var kj = num100(n, 'energy'); if (kj != null) k = kj / 4.184; }
+      var p = num100(n, 'proteins'), c = num100(n, 'carbohydrates'), l = num100(n, 'fat');
+      var name = String(prod.product_name_fr || prod.product_name || '').trim();
+      var brand = String(prod.brands || '').split(',')[0].trim();
+      if (brand && name.toLowerCase().indexOf(brand.toLowerCase()) < 0) name = name ? name + ' (' + brand + ')' : brand;
+      f.n = name;
+      f.k = k != null ? Math.round(k) : ''; f.p = p != null ? p : ''; f.c = c != null ? c : ''; f.f = l != null ? l : '';
+      var sq = parseNum(prod.serving_quantity); if (sq > 0 && sq <= 500) f.pg = Math.round(sq);
+      var pp = p || 0, cc = c || 0, ff = l || 0;
+      f.r = ff >= 30 ? 'F' : (pp >= 15 && pp * 4 >= cc * 4 * 0.5 && pp >= cc * 0.6 ? 'P' : (cc >= 15 ? 'C' : (cc >= 4 ? 'R' : 'V')));
+    }
+    App.openModal({ t: 'food', id: null, f: f, src: prod ? 'off' : 'none', msg: msg || '', fromScan: true });
+  }
+
+  /* Modale de scan */
+  M.scan = function () {
+    return '<h2>Scanner un code-barres</h2>' +
+      '<div class="scanbox"><video id="scv" playsinline muted autoplay></video><div class="ret"><i></i></div></div>' +
+      '<p id="scs" class="small muted center">Démarrage de la caméra…</p>' +
+      '<div class="row"><input id="scm" type="text" inputmode="numeric" placeholder="ou saisissez le code (EAN)" class="grow"><button class="btn" data-a="scanManual">Chercher</button></div>' +
+      '<p class="tiny muted mt-s">Le produit est recherché dans Open Food Facts (connexion requise la 1re fois), puis gardé dans vos aliments pour fonctionner hors ligne.</p>' +
+      '<button class="btn block mt" data-a="closeModal">Annuler</button>';
+  };
+  A.openScan = function () {
+    var m = ui.modal; scan.ctx = (m && m.t === 'add') ? { slot: m.slot, date: m.date } : null;
+    scan.busy = false; App.openModal({ t: 'scan' }); setTimeout(startScan, 60);
+  };
+  A.scanManual = function () { scan.busy = false; found($('scm').value); };
+
+  /* Bandeau dans le formulaire d'aliment */
+  var origFood = M.food;
+  M.food = function (m) {
+    var h = origFood(m);
+    if (m.src === 'off') h = h.replace('</h2>', '</h2><div class="banner"><div class="grow">Valeurs importées d’Open Food Facts (pour 100 g). Comparez-les avec l’emballage, choisissez le rayon et le rôle, puis enregistrez.</div></div>');
+    else if (m.src === 'none') h = h.replace('</h2>', '</h2><div class="banner warn"><div class="grow">' + esc(m.msg || '') + '</div></div>');
+    return h;
+  };
+  var origSave = A.saveFood;
+  A.saveFood = function () {
+    var m = ui.modal, bc = m && m.f && m.f.bc, isNew = m && !m.id, n0 = S.foods.length;
+    origSave();
+    if (isNew && bc && S.foods.length > n0) {
+      var nf = S.foods[S.foods.length - 1]; nf.bc = bc; App.save();
+      if (scan.ctx) { var c = scan.ctx; scan.ctx = null; App.openModal({ t: 'add', slot: c.slot, date: c.date, tab: 'mine', sel: nf.id }); }
+    }
+  };
+
+  /* Boutons d'accès */
+  var origAdd = M.add;
+  M.add = function (m) {
+    var h = origAdd(m);
+    if (!m.sel) h = h.replace('</h2>', '</h2><button class="btn block mb" data-a="openScan">📷 Scanner un code-barres</button>');
+    return h;
+  };
+  var origFoods = V.foods;
+  V.foods = function () {
+    return origFoods().replace('</p>', '</p><button class="btn block mb" data-a="openScan">📷 Scanner un code-barres</button>');
+  };
+  App.render();
+})();

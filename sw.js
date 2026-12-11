@@ -1,7 +1,7 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'nutrimuscu-v2';
+const VERSION = 'nutrimuscu-v3';
 const ASSETS = [
-  './', './index.html', './style.css', './foods.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js',
+  './', './index.html', './style.css', './foods.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/icon-32.png'
 ];
