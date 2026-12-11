@@ -1,13 +1,14 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'caltracker-v5';
+const VERSION = 'caltracker-v6';
 const ASSETS = [
   './', './index.html', './style.css', './foods.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './icons/apple-touch-icon.png', './icons/icon-32.png'
+  './manifest.webmanifest'
 ];
+const OPTIONAL = ['./icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './icon-32.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(ASSETS.map((u) => fetch(new Request(u, { cache: 'reload' })).then((r) => { if (!r.ok) throw new Error(u); return c.put(u, r); })))).then(() => self.skipWaiting()));
+  const get = (c, u, must) => fetch(new Request(u, { cache: 'reload' })).then((r) => { if (!r.ok) throw new Error(u); return c.put(u, r); }).catch((err) => { if (must) throw err; });
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(ASSETS.map((u) => get(c, u, true)).concat(OPTIONAL.map((u) => get(c, u, false))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
