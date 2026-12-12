@@ -13,19 +13,37 @@
   }
 
   function foodById(state, id) {
+    var by = state.foods && state.foods._by;
+    if (by) return by[id] || null;
     for (var i = 0; i < state.foods.length; i++) if (state.foods[i].id === id) return state.foods[i];
     return null;
   }
+  var DIET_TAGS = { veg: 'mp', vegan: 'mpola', nolact: 'l', noglu: 'g', nonut: 'n', noegg: 'o' };
+  function dietOk(state, f) {
+    var d = state.diet || {}, t = f.t || '';
+    for (var k in DIET_TAGS) if (d[k]) for (var i = 0; i < DIET_TAGS[k].length; i++) if (t.indexOf(DIET_TAGS[k].charAt(i)) >= 0) return false;
+    return true;
+  }
+  function isFav(state, f) { return !!(state.prefs && state.prefs.fav[f.id]); }
+  function isEx(state, f) { return !!(state.prefs && state.prefs.ex[f.id]); }
+  function eligible(state, f) { return !isEx(state, f) && dietOk(state, f); }
+
   function macrosOf(food, g) {
     var m = g / 100;
     return { k: food.k * m, p: food.p * m, c: food.c * m, f: food.f * m };
   }
 
+  /* Aliments utilisables par le plan : favoris d'abord (s'il y en a au moins 4 pour ce rôle), sinon favoris + aliments « courants » de la base.
+     Les exclus et ceux qui ne respectent pas les préférences alimentaires ne sont jamais proposés. */
   function pools(state, slotType) {
-    var en = state.foods.filter(function (f) { return f.en; });
-    function pick(roles, slotFilter) {
-      var a = en.filter(function (f) { return roles.indexOf(f.r) >= 0 && (!slotFilter || f.sl.indexOf(slotType) >= 0); });
-      return a;
+    var ok = state.foods.filter(function (f) { return eligible(state, f); });
+    function pick(roles, useSlot) {
+      var base = ok.filter(function (f) { return roles.indexOf(f.r) >= 0 && (!useSlot || f.sl.indexOf(slotType) >= 0); });
+      var fav = base.filter(function (f) { return isFav(state, f); });
+      var common = base.filter(function (f) { return !isFav(state, f) && (f.t || '').indexOf('c') >= 0; });
+      var list = fav.length >= 4 ? fav : fav.concat(common);
+      if (!list.length) list = base.filter(function (f) { return (f.t || '').indexOf('x') < 0; });
+      return list;
     }
     var P = pick(['P'], true); if (!P.length) P = pick(['P'], false);
     var C, F = pick(['F'], true);
@@ -36,6 +54,10 @@
     var V = slotType === 'm' ? pick(['V'], true) : [];
     var R = slotType === 'b' ? pick(['R'], true) : [];
     return { P: P, C: C, F: F, V: V, R: R };
+  }
+  function canPlan(state) {
+    var a = pools(state, 'm'), b = pools(state, 'b');
+    return !!(a.P.length && a.C.length && b.P.length && b.C.length);
   }
 
   function pickIdx(arr, i) { return arr.length ? arr[((i % arr.length) + arr.length) % arr.length] : null; }
@@ -113,6 +135,51 @@
     }
   }
 
+  /* Repas enregistrés par l'utilisateur : un repas sur deux environ, adapté en quantité à la cible du repas */
+  function recipeKcal(state, r) {
+    var k = 0;
+    for (var i = 0; i < r.items.length; i++) { var f = r.items[i].id && foodById(state, r.items[i].id); if (!f) return 0; k += f.k * r.items[i].g / 100; }
+    return k;
+  }
+  function recipeMeal(state, slot, tgt, n) {
+    if (!state.profile.useRecipes) return null;
+    var st = SLOT_TYPE[slot];
+    var recs = (state.recipes || []).filter(function (r) { return r.plan && r.slot === st && r.items.length && recipeKcal(state, r) > 50; });
+    if (!recs.length || ((n % 2) + 2) % 2 !== 0) return null;
+    var r = recs[Math.floor(Math.abs(n) / 2) % recs.length], k0 = recipeKcal(state, r);
+    var fac = E.clamp(tgt.k / k0, 0.5, 2.2), items = [];
+    r.items.forEach(function (it) { var f = foodById(state, it.id), g = roundQty(f, it.g * fac); if (g > 0) items.push({ id: it.id, g: g }); });
+    return { slot: slot, label: SLOT_LABEL[slot], tgt: { k: tgt.k, p: tgt.p, c: tgt.c, f: tgt.f }, items: items, v: 0, warn: [], recipe: r.n };
+  }
+
+  /* Plans enregistrés */
+  function planToSaved(plan, name, date) {
+    return {
+      id: 'p_' + Date.now().toString(36), n: name, created: date,
+      days: plan.days.map(function (d) {
+        return d.meals.map(function (m) {
+          var o = { slot: m.slot, items: m.items.map(function (it) { var x = { id: it.id, g: it.g }; if (it.role) x.role = it.role; return x; }) };
+          if (m.recipe) o.recipe = m.recipe;
+          return o;
+        });
+      })
+    };
+  }
+  function fromSaved(state, saved, monday, seed) {
+    var days = [];
+    for (var i = 0; i < 7; i++) {
+      var meals = (saved.days[i] || []).map(function (m) {
+        var items = m.items.filter(function (it) { return foodById(state, it.id); }).map(function (it) { var x = { id: it.id, g: it.g }; if (it.role) x.role = it.role; return x; });
+        var meal = { slot: m.slot, label: SLOT_LABEL[m.slot] || m.slot, items: items, v: 0, warn: [] };
+        if (m.recipe) meal.recipe = m.recipe;
+        var t = mealTotals(state, meal); meal.tgt = { k: t.k, p: t.p, c: t.c, f: t.f };
+        return meal;
+      });
+      days.push({ date: E.add(monday, i), meals: meals, resto: null });
+    }
+    return { week: monday, seed: seed, days: days, saved: saved.n };
+  }
+
   function generateDay(state, date, seed, dayIdx) {
     var tg = E.dayTarget(state, date);
     var L = state.log[date] || {};
@@ -130,7 +197,8 @@
     var meals = slots.map(function (s, i) {
       var sh = s[1] / sumShare;
       var tgt = { k: rest.k * sh, p: rest.p * sh, c: rest.c * sh, f: rest.f * sh };
-      return buildMeal(state, s[0], tgt, seed * 7 + base * 3 + i * 2 + (s[0] === 'd' ? 1 : 0));
+      var rm = recipeMeal(state, s[0], tgt, base + i + seed);
+      return rm || buildMeal(state, s[0], tgt, seed * 7 + base * 3 + i * 2 + (s[0] === 'd' ? 1 : 0));
     });
     balanceDay(state, meals, rest.k);
     return { date: date, meals: meals, resto: rp };
@@ -179,7 +247,7 @@
   }
 
   root.Plan = {
-    SLOT_LABEL: SLOT_LABEL, slotsFor: slotsFor, foodById: foodById, macrosOf: macrosOf,
+    SLOT_LABEL: SLOT_LABEL, canPlan: canPlan, dietOk: dietOk, eligible: eligible, isFav: isFav, planToSaved: planToSaved, fromSaved: fromSaved, recipeKcal: recipeKcal, slotsFor: slotsFor, foodById: foodById, macrosOf: macrosOf,
     generate: generate, generateDay: generateDay, regenMeal: regenMeal, mealTotals: mealTotals,
     dayPlanTotals: dayPlanTotals, groceryList: groceryList, qtyText: qtyText, roundQty: roundQty
   };

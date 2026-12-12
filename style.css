@@ -164,3 +164,7 @@ details.g .b p { margin-bottom: 8px; }
 .wkbars i.over { background: var(--warn); }
 .hidden { display: none !important; }
 a { color: var(--accent); }
+.star{font-size:20px;min-width:36px;color:var(--muted)}.star.on{color:#f5b301}
+.frow{display:flex;gap:2px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.frow:first-child{border-top:0}
+.frow .iconbtn{min-width:36px;min-height:36px}.frow.ex{opacity:.55}.nope.on{background:var(--surface2)}
+.foodpick .star{min-width:34px;min-height:34px}

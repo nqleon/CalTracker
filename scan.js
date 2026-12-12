@@ -1,4 +1,4 @@
-/* NutriMuscu — scan de code-barres (Open Food Facts). Module autonome, chargé après app2.js. */
+/* CalTracker — scan de code-barres (Open Food Facts). Module autonome, chargé après app2.js. */
 (function () {
   'use strict';
   var App = window.App; if (!App) return;
@@ -115,7 +115,6 @@
     var loc = S.foods.filter(function (f) { return f.bc && same(f.bc, code); })[0];
     var ctx = scan.ctx;
     if (loc) {
-      loc.en = true; App.save();
       if (ctx) App.openModal({ t: 'add', slot: ctx.slot, date: ctx.date, tab: 'mine', sel: loc.id });
       else { ui.modal = null; App.commit(); toast('Déjà dans vos aliments : ' + loc.n); }
       return;
@@ -131,7 +130,7 @@
 
   function num100(n, k) { var v = n[k + '_100g']; v = typeof v === 'number' ? v : parseFloat(v); return isFinite(v) ? v : null; }
   function openForm(code, prod, msg) {
-    var f = { n: '', s: 'au', r: 'C', k: '', p: '', c: '', f: '', pg: 100, sl: 'bms', en: true, bc: code };
+    var f = { n: '', s: 'au', r: 'C', k: '', p: '', c: '', f: '', pg: 100, sl: 'bms', bc: code };
     if (prod) {
       var n = prod.nutriments || {}, k = num100(n, 'energy-kcal');
       if (k == null) { var kj = num100(n, 'energy'); if (kj != null) k = kj / 4.184; }
@@ -173,10 +172,10 @@
   };
   var origSave = A.saveFood;
   A.saveFood = function () {
-    var m = ui.modal, bc = m && m.f && m.f.bc, isNew = m && !m.id, n0 = S.foods.length;
+    var m = ui.modal, bc = m && m.f && m.f.bc, isNew = m && !m.id, n0 = S.custom.length;
     origSave();
-    if (isNew && bc && S.foods.length > n0) {
-      var nf = S.foods[S.foods.length - 1]; nf.bc = bc; App.save();
+    if (isNew && bc && S.custom.length > n0) {
+      var nf = S.custom[S.custom.length - 1]; nf.bc = bc; Store.rebuildFoods(S); App.save();
       if (scan.ctx) { var c = scan.ctx; scan.ctx = null; App.openModal({ t: 'add', slot: c.slot, date: c.date, tab: 'mine', sel: nf.id }); }
     }
   };

@@ -1,4 +1,4 @@
-/* NutriMuscu — interface (partie 1 : socle, Aujourd'hui, Plan, Courses, Poids) */
+/* CalTracker — interface (partie 1 : socle, Aujourd'hui, Plan, Courses, Poids) */
 (function () {
   'use strict';
   var E = window.Engine, P = window.Plan;
@@ -172,6 +172,7 @@
       if (!es.length && planned && sid !== '_o') {
         h += '<div class="row between" style="padding-top:2px"><span class="small muted">Prévu : ' + esc(planned.items.map(function (it) { var f = P.foodById(S, it.id); return f ? f.n.replace(/ \(.*\)/, '') : ''; }).filter(Boolean).slice(0, 3).join(', ')) + '</span><button class="btn small" data-a="addPlanned" data-slot="' + sid + '">Ajouter le repas prévu</button></div>';
       } else if (!es.length) h += '<div class="small muted">Rien pour l’instant.</div>';
+      if (es.length && sid !== '_o') h += '<div class="row mt-s"><button class="btn small soft" data-a="saveMealFromSlot" data-slot="' + sid + '">💾 Enregistrer comme repas</button></div>';
       h += '</div>';
     });
     // actions
@@ -186,14 +187,15 @@
     var h = '<h1>Plan de repas</h1>';
     h += '<div class="seg mb"><button class="' + (ui.pw === 0 ? 'on' : '') + '" data-a="setPw" data-v="0">Cette semaine</button><button class="' + (ui.pw === 1 ? 'on' : '') + '" data-a="setPw" data-v="1">Semaine prochaine</button></div>';
     var plan = S.plan && S.plan.week === mon ? S.plan : null;
-    var hasFoods = S.foods.some(function (f) { return f.en && f.r === 'P'; }) && S.foods.some(function (f) { return f.en && f.r === 'C'; });
+    var hasFoods = P.canPlan(S), nrec = (S.recipes || []).filter(function (r) { return r.plan; }).length;
     h += '<div class="card"><div class="row between wrap"><div><b>Repas par jour</b></div><div class="row gap-s">' +
       [3, 4, 5].map(function (n) { return '<button class="chip' + (S.profile.meals === n ? ' on' : '') + '" data-a="setMeals" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
       '<div class="row between wrap mt"><div><b>Répéter les repas</b><div class="tiny muted">Pratique pour cuisiner à l’avance</div></div><div class="row gap-s">' +
-      [1, 2, 3].map(function (n) { return '<button class="chip' + (S.profile.repeat === n ? ' on' : '') + '" data-a="setRepeat" data-n="' + n + '">' + (n === 1 ? 'Non' : n + ' jours') + '</button>'; }).join('') + '</div></div></div>';
-    if (!hasFoods) h += '<div class="banner warn"><div class="grow">Cochez au moins une source de protéines et un féculent dans « Mes aliments ».</div><button class="btn small" data-a="goalert" data-go="foods">Ouvrir</button></div>';
+      [1, 2, 3].map(function (n) { return '<button class="chip' + (S.profile.repeat === n ? ' on' : '') + '" data-a="setRepeat" data-n="' + n + '">' + (n === 1 ? 'Non' : n + ' jours') + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row between wrap mt"><div><b>Mes repas enregistrés</b><div class="tiny muted">' + (nrec ? nrec + ' repas utilisable(s) dans le plan' : 'Enregistrez vos repas habituels (Plus › Mes repas)') + '</div></div><button class="chip' + (S.profile.useRecipes ? ' on' : '') + '" data-a="toggleUseRecipes"' + (nrec ? '' : ' disabled style="opacity:.45"') + '>' + (S.profile.useRecipes ? 'Inclus' : 'Inclure') + '</button></div></div>';
+    if (!hasFoods) h += '<div class="banner warn"><div class="grow">Pas assez d’aliments disponibles (protéines + féculents) : vérifiez vos exclusions et préférences dans « Mes aliments ».</div><button class="btn small" data-a="goalert" data-go="foods">Ouvrir</button></div>';
     if (!plan) {
-      h += '<div class="card center"><p><b>Pas encore de plan pour cette semaine.</b></p><p class="muted small">Le plan utilise uniquement les aliments que vous avez cochés et vise les objectifs de chaque jour (repos, réalimentation…).</p><button class="btn primary block" data-a="genPlan"' + (hasFoods ? '' : ' disabled') + '>Générer le plan</button></div>';
+      h += '<div class="card center"><p><b>Pas encore de plan pour cette semaine.</b></p><p class="muted small">Le plan utilise vos aliments favoris (★) et les aliments courants de la base, jamais ceux que vous avez exclus, et vise les objectifs de chaque jour.</p><button class="btn primary block" data-a="genPlan"' + (hasFoods ? '' : ' disabled') + '>Générer le plan</button><button class="btn block mt-s" data-a="openPlans">📂 Mes plans enregistrés (' + (S.savedPlans || []).length + ')</button></div>';
       return h;
     }
     var idx = ui.planDay != null ? ui.planDay : (ui.pw === 0 ? E.weekday(t0) : 0);
@@ -208,7 +210,7 @@
     h += '</div>';
     day.meals.forEach(function (m, mi) {
       var mt = P.mealTotals(S, m);
-      h += '<div class="card meal"><div class="hd"><b>' + SL[m.slot] + '</b><span class="muted small num grow">' + fr(mt.k) + ' kcal · ' + fr(mt.p) + ' g P</span></div>';
+      h += '<div class="card meal"><div class="hd"><b>' + SL[m.slot] + '</b><span class="muted small num grow">' + fr(mt.k) + ' kcal · ' + fr(mt.p) + ' g P</span></div>' + (m.recipe ? '<div class="tiny" style="color:var(--accent);margin:-4px 0 4px">🍱 ' + esc(m.recipe) + '</div>' : '');
       m.items.forEach(function (it) {
         var f = P.foodById(S, it.id); if (!f) return;
         var mm = P.macrosOf(f, it.g);
@@ -218,6 +220,7 @@
       h += '<div class="row mt-s"><button class="btn small" data-a="swapMeal" data-di="' + idx + '" data-mi="' + mi + '">↻ Changer</button><button class="btn small soft" data-a="logMeal" data-di="' + idx + '" data-mi="' + mi + '">Ajouter au journal</button></div></div>';
     });
     h += '<div class="grid2"><button class="btn" data-a="openRestoPlan" data-date="' + day.date + '">🍽️ Planifier un resto</button><button class="btn" data-a="genPlan">Régénérer la semaine</button></div>';
+    h += '<div class="grid2 mt-s"><button class="btn" data-a="openPlans">💾 Enregistrer / 📂 Mes plans</button><button class="btn" data-a="tab" data-t="groc">🛒 Courses</button></div>';
     h += '<p class="tiny muted mt">Poids des féculents et viandes : à peser <b>crus</b> sauf mention contraire. Les quantités sont arrondies, d’où de petits écarts avec l’objectif.</p>';
     return h;
   };
@@ -311,36 +314,100 @@
   };
 
   /* ---------- Modales (partie 1) ---------- */
+  var fav = function (f) { return !!S.prefs.fav[f.id]; };
+  var excl = function (f) { return !!S.prefs.ex[f.id]; };
+  function foodMeta(f) { return fr(f.k) + ' kcal · P ' + fr(f.p, 1) + ' · G ' + fr(f.c, 1) + ' · L ' + fr(f.f, 1) + ' /100 g'; }
+  function starBtn(f) { return '<button class="iconbtn star' + (fav(f) ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fav(f) ? '★' : '☆') + '</button>'; }
+  /* Recherche dans toute la base : insensible aux accents et à la casse, tous les mots doivent être présents */
+  var searchFoods = App.searchFoods = function (q, o) {
+    o = o || {};
+    var qn = norm(q || '').trim(), toks = qn.split(/\s+/).filter(Boolean), res = [];
+    S.foods.forEach(function (f) {
+      if (!o.incl && excl(f)) return;
+      if (o.cat && f.s !== o.cat) return;
+      var sc = 0;
+      if (toks.length) {
+        var nm = f._n || norm(f.n);
+        for (var i = 0; i < toks.length; i++) if (nm.indexOf(toks[i]) < 0) return;
+        sc = nm.indexOf(qn) === 0 ? 3 : ((' ' + nm).indexOf(' ' + toks[0]) >= 0 ? 2 : 1);
+      }
+      if (fav(f)) sc += 1.5;
+      res.push({ f: f, sc: sc });
+    });
+    res.sort(function (a, b) { return b.sc - a.sc || a.f.n.length - b.f.n.length || a.f.n.localeCompare(b.f.n, 'fr'); });
+    return res.map(function (x) { return x.f; });
+  };
+  function foodRow(f, act) {
+    return '<div class="foodpick" data-a="' + (act || 'pickFood') + '" data-id="' + f.id + '"><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + foodMeta(f) + '</div></div>' + starBtn(f) + '<span class="muted">›</span></div>';
+  }
+  App.foodRow = foodRow;
+  function recipeTotals(r, mult) {
+    var t = { k: 0, p: 0, c: 0, f: 0 }; mult = mult || 1;
+    (r.items || []).forEach(function (it) {
+      if (it.id) { var f = P.foodById(S, it.id); if (!f) return; var m = P.macrosOf(f, it.g * mult); t.k += m.k; t.p += m.p; t.c += m.c; t.f += m.f; }
+      else { t.k += (it.k || 0) * mult; t.p += (it.p || 0) * mult; t.c += (it.c || 0) * mult; t.f += (it.f || 0) * mult; }
+    });
+    return t;
+  }
+  App.recipeTotals = recipeTotals;
   function foodRowsHtml(m, q) {
-    var qn = norm(q || ''), list = S.foods.slice();
-    if (m.tab === 'mine') list = list.filter(function (f) { return f.en; });
-    if (qn) list = list.filter(function (f) { return norm(f.n).indexOf(qn) >= 0; });
-    else if (m.tab === 'mine') {
-      var rec = S.recents.map(function (id) { return P.foodById(S, id); }).filter(function (f) { return f && f.en; });
-      list = rec.concat(list.filter(function (f) { return rec.indexOf(f) < 0; }));
+    var qn = norm(q || '').trim(), list, out = '';
+    if (qn) {
+      list = searchFoods(q).slice(0, 60);
+      if (!list.length) return '<p class="muted small center" style="padding:16px 0">Aucun résultat. Essayez un autre mot, ou la saisie rapide / le scan.</p>';
+      return list.map(function (f) { return foodRow(f); }).join('') + (list.length >= 60 ? '<p class="tiny muted center">Affinez la recherche pour voir plus de résultats.</p>' : '');
     }
-    if (!list.length) return '<p class="muted small center" style="padding:16px 0">Aucun aliment. ' + (m.tab === 'mine' ? 'Essayez l’onglet « Tous » ou la saisie rapide.' : '') + '</p>';
-    return list.slice(0, 80).map(function (f) {
-      return '<div class="foodpick" data-a="pickFood" data-id="' + f.id + '"><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + fr(f.k) + ' kcal · P ' + fr(f.p, 1) + ' · G ' + fr(f.c, 1) + ' · L ' + fr(f.f, 1) + ' /100 g</div></div><span class="muted">›</span></div>';
-    }).join('');
+    if (m.tab === 'meals') {
+      var rs = S.recipes || [];
+      if (!rs.length) return '<p class="muted small center" style="padding:16px 0">Aucun repas enregistré. Ajoutez des aliments à un repas du journal, puis touchez « Enregistrer comme repas ».</p>';
+      return rs.map(function (r) {
+        var t = recipeTotals(r);
+        return '<div class="foodpick" data-a="pickRecipe" data-id="' + r.id + '"><div class="grow">🍱 ' + esc(r.n) + '<div class="tiny muted num">' + fr(t.k) + ' kcal · P ' + fr(t.p) + ' · G ' + fr(t.c) + ' · L ' + fr(t.f) + '</div></div><span class="muted">›</span></div>';
+      }).join('');
+    }
+    if (m.tab === 'all') {
+      if (!m.cat) {
+        return '<div class="small muted mb">Choisissez un rayon ou tapez pour chercher parmi ' + S.foods.length + ' aliments.</div>' + window.SECTIONS.map(function (sec) {
+          var n = S.foods.filter(function (f) { return f.s === sec[0] && !excl(f); }).length; if (!n) return '';
+          return '<button class="list-btn" data-a="addCat" data-v="' + sec[0] + '"><div class="grow"><b>' + sec[1] + '</b></div><span class="muted small">' + n + '</span><span class="go">›</span></button>';
+        }).join('');
+      }
+      var nm = (window.SECTIONS.filter(function (x) { return x[0] === m.cat; })[0] || ['', ''])[1];
+      return '<button class="back" data-a="addCat" data-v="">‹ Rayons</button><h3>' + esc(nm) + '</h3>' + searchFoods('', { cat: m.cat }).sort(function (a, b) { return a.n.localeCompare(b.n, 'fr'); }).map(function (f) { return foodRow(f); }).join('');
+    }
+    // Favoris : récents d'abord, puis favoris
+    var rec = S.recents.map(function (id) { return P.foodById(S, id); }).filter(function (f) { return f && !excl(f); });
+    var favs = S.foods.filter(function (f) { return fav(f) && rec.indexOf(f) < 0 && !excl(f); }).sort(function (a, b) { return a.n.localeCompare(b.n, 'fr'); });
+    if (!rec.length && !favs.length) return '<p class="muted small center" style="padding:16px 0">Pas encore de favoris. Cherchez un aliment ci-dessus ou dans « Tous » et touchez ☆ pour l’ajouter ici. Vos aliments les plus utilisés deviennent favoris automatiquement.</p>';
+    if (rec.length) out += '<div class="small muted mb">Récents</div>' + rec.map(function (f) { return foodRow(f); }).join('');
+    if (favs.length) out += '<div class="small muted mb mt">Favoris</div>' + favs.map(function (f) { return foodRow(f); }).join('');
+    return out;
+  }
+  function addSel(m) {
+    var f = P.foodById(S, m.sel), g = m.g || f.pg, mm = P.macrosOf(f, g);
+    return '<div class="card"><div class="row between"><b>' + esc(f.n) + '</b><span class="row gap-s"><button class="iconbtn star' + (fav(f) ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fav(f) ? '★' : '☆') + '</button><button class="iconbtn" data-a="exFromAdd" data-id="' + f.id + '" aria-label="Ne plus proposer" title="Ne plus jamais proposer">🚫</button></span></div><div class="tiny muted">' + fr(f.k) + ' kcal /100 g</div>' +
+      '<div class="row mt"><button class="btn" data-a="stepQty" data-d="-10">−10</button><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty" style="text-align:center"><span class="muted">g</span><button class="btn" data-a="stepQty" data-d="10">+10</button></div>' +
+      (f.pc ? '<div class="row mt-s"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
+      '<div class="mt num" id="qprev">' + qtyPrev(mm) + '</div></div>' +
+      '<div class="grid2"><button class="btn" data-a="unpick">Retour</button><button class="btn primary" data-a="addEntry">Ajouter</button></div>';
+  }
+  function addRecipeSel(m) {
+    var r = (S.recipes || []).filter(function (x) { return x.id === m.rsel; })[0]; if (!r) return '';
+    var mult = m.mult || 1, t = recipeTotals(r, mult);
+    return '<div class="card"><b>🍱 ' + esc(r.n) + '</b><div class="small muted mt-s">' + r.items.map(function (it) { var f = it.id ? P.foodById(S, it.id) : null; return esc(it.id ? (f ? f.n.replace(/ \(.*\)/, '') + ' ' + Math.round(it.g * mult) + ' g' : '?') : it.n); }).join(' · ') + '</div>' +
+      '<div class="row mt"><button class="btn" data-a="stepMult" data-d="-0.5">−</button><div class="grow center"><b class="num">× ' + fr(mult, 1) + '</b><div class="tiny muted">portion</div></div><button class="btn" data-a="stepMult" data-d="0.5">+</button></div>' +
+      '<div class="mt num">' + fr(t.k) + ' kcal · P ' + fr(t.p, 1) + ' g · G ' + fr(t.c, 1) + ' g · L ' + fr(t.f, 1) + ' g</div></div>' +
+      '<div class="grid2"><button class="btn" data-a="unpick">Retour</button><button class="btn primary" data-a="addRecipe">Ajouter</button></div>';
   }
   App.M.add = function (m) {
     var slot = m.slot, h = '<h2>Ajouter — ' + esc(SL[slot] || '') + '</h2>';
-    if (m.sel) {
-      var f = P.foodById(S, m.sel), g = m.g || f.pg;
-      var mm = P.macrosOf(f, g);
-      h += '<div class="card"><b>' + esc(f.n) + '</b><div class="tiny muted">' + fr(f.k) + ' kcal /100 g</div>' +
-        '<div class="row mt"><button class="btn" data-a="stepQty" data-d="-10">−10</button><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty" style="text-align:center"><span class="muted">g</span><button class="btn" data-a="stepQty" data-d="10">+10</button></div>' +
-        (f.pc ? '<div class="row mt-s"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
-        '<div class="mt num" id="qprev">' + qtyPrev(mm) + '</div></div>' +
-        '<div class="grid2"><button class="btn" data-a="unpick">Retour</button><button class="btn primary" data-a="addEntry">Ajouter</button></div>';
-      return h;
-    }
-    h += '<div class="seg mb"><button class="' + (m.tab === 'mine' ? 'on' : '') + '" data-a="addTab" data-v="mine">Mes aliments</button><button class="' + (m.tab === 'all' ? 'on' : '') + '" data-a="addTab" data-v="all">Tous</button><button class="' + (m.tab === 'quick' ? 'on' : '') + '" data-a="addTab" data-v="quick">Saisie rapide</button></div>';
+    if (m.sel) return h + addSel(m);
+    if (m.rsel) return h + addRecipeSel(m);
+    h += '<div class="seg mb"><button class="' + (m.tab === 'mine' ? 'on' : '') + '" data-a="addTab" data-v="mine">Favoris</button><button class="' + (m.tab === 'all' ? 'on' : '') + '" data-a="addTab" data-v="all">Tous</button><button class="' + (m.tab === 'meals' ? 'on' : '') + '" data-a="addTab" data-v="meals">Repas</button><button class="' + (m.tab === 'quick' ? 'on' : '') + '" data-a="addTab" data-v="quick">Rapide</button></div>';
     if (m.tab === 'quick') {
       h += '<label class="field"><span>Nom (facultatif)</span><input id="qn" type="text" placeholder="ex. Part de gâteau"></label><div class="grid2"><label class="field"><span>Calories (kcal)</span><input id="qk" type="text" inputmode="decimal"></label><label class="field"><span>Protéines (g)</span><input id="qpp" type="text" inputmode="decimal"></label><label class="field"><span>Glucides (g)</span><input id="qc" type="text" inputmode="decimal"></label><label class="field"><span>Lipides (g)</span><input id="qf" type="text" inputmode="decimal"></label></div><p class="tiny muted">Si les calories sont vides, elles sont calculées à partir des macros.</p><button class="btn primary block" data-a="addQuick">Ajouter</button>';
     } else {
-      h += '<input id="fq" type="search" placeholder="Rechercher un aliment…" data-i="fq" autocomplete="off"><div id="frows" class="mt">' + foodRowsHtml(m, '') + '</div>';
+      h += '<input id="fq" type="search" placeholder="Rechercher parmi ' + S.foods.length + ' aliments…" data-i="fq" autocomplete="off" value="' + esc(m.q || '') + '"><div id="frows" class="mt">' + foodRowsHtml(m, m.q || '') + '</div>';
     }
     return h;
   };
@@ -400,14 +467,15 @@
   A.wRange = function (el) { ui.weightRange = +el.dataset.v; render(); };
 
   A.openAdd = function (el) { openModal({ t: 'add', slot: el.dataset.slot, date: ui.date, tab: 'mine' }); };
-  A.addTab = function (el) { ui.modal.tab = el.dataset.v; ui.modal.sel = null; render(); };
+  A.addTab = function (el) { var m = ui.modal; m.tab = el.dataset.v; m.sel = null; m.rsel = null; m.cat = null; render(); };
+  A.addCat = function (el) { ui.modal.cat = el.dataset.v || null; render(); };
   A.pickFood = function (el) { ui.modal.sel = el.dataset.id; ui.modal.g = null; render(); };
-  A.unpick = function () { ui.modal.sel = null; render(); };
+  A.unpick = function () { ui.modal.sel = null; ui.modal.rsel = null; render(); };
   A.stepQty = function (el) {
     var g = Math.max(0, (parseNum($('qg').value) || 0) + (+el.dataset.d));
     $('qg').value = g; App.I.qty($('qg'));
   };
-  App.I.fq = function (el) { var m = ui.modal; $('frows').innerHTML = foodRowsHtml(m, el.value); };
+  App.I.fq = function (el) { var m = ui.modal; m.q = el.value; $('frows').innerHTML = foodRowsHtml(m, el.value); };
   App.I.qty = function (el) {
     var f = P.foodById(S, ui.modal.sel), g = parseNum($('qg').value) || 0;
     if (f.pc && $('qp')) $('qp').value = r1(g / f.pc);
@@ -423,7 +491,50 @@
     var L = logOf(m.date, true);
     L.e.push(entryFromFood(f, g, m.slot));
     pushRecent(f.id);
-    ui.modal = null; commit(); toast('Ajouté : ' + f.n);
+    var auto = noteUse(f.id);
+    ui.modal = null; commit(); toast('Ajouté : ' + f.n + (auto ? ' — ajouté à vos favoris ★' : ''));
+  };
+  /* Favori automatique : à la 3e utilisation (une seule fois, jamais si exclu) */
+  function noteUse(id) {
+    var u = S.prefs.use; u[id] = (u[id] || 0) + 1;
+    if (u[id] === 3 && !S.prefs.fav[id] && !S.prefs.ex[id]) { S.prefs.fav[id] = 1; return true; }
+    return false;
+  }
+  App.noteUse = noteUse;
+  A.favToggle = function (el) {
+    var id = el.dataset.id, on = !S.prefs.fav[id];
+    if (on) { S.prefs.fav[id] = 1; delete S.prefs.ex[id]; } else delete S.prefs.fav[id];
+    Store.save(S);
+    if (App.refreshFoods && App.refreshFoods()) return;
+    el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
+  };
+  A.exFromAdd = function (el) {
+    var id = el.dataset.id, f = P.foodById(S, id);
+    S.prefs.ex[id] = 1; delete S.prefs.fav[id];
+    ui.modal.sel = null; commit(); toast('« ' + f.n + ' » ne sera plus proposé (annulable dans Mes aliments)');
+  };
+  A.pickRecipe = function (el) { ui.modal.rsel = el.dataset.id; ui.modal.mult = 1; render(); };
+  A.stepMult = function (el) { var m = ui.modal; m.mult = Math.max(0.5, Math.round(((m.mult || 1) + (+el.dataset.d)) * 2) / 2); ui.modalKeep = true; render(); };
+  A.addRecipe = function () {
+    var m = ui.modal, r = (S.recipes || []).filter(function (x) { return x.id === m.rsel; })[0]; if (!r) return;
+    var L = logOf(m.date, true), mult = m.mult || 1, miss = 0;
+    r.items.forEach(function (it) {
+      if (it.id) {
+        var f = P.foodById(S, it.id); if (!f) { miss++; return; }
+        L.e.push(entryFromFood(f, it.g * mult, m.slot)); noteUse(f.id);
+      } else L.e.push({ n: it.n || 'Aliment', g: 0, k: Math.round((it.k || 0) * mult), p: r1((it.p || 0) * mult), c: r1((it.c || 0) * mult), f: r1((it.f || 0) * mult), s: m.slot });
+    });
+    ui.modal = null; commit(); toast('Repas ajouté : ' + r.n + (miss ? ' (' + miss + ' aliment(s) introuvable(s))' : ''));
+  };
+  A.saveMealFromSlot = function (el) {
+    var sid = el.dataset.slot, L = logOf(ui.date) || { e: [] }, items = [];
+    L.e.forEach(function (e) {
+      if (e.s !== sid) return;
+      if (e.id && e.g > 0 && P.foodById(S, e.id)) items.push({ id: e.id, g: e.g });
+      else items.push({ raw: 1, n: e.n, k: e.k, p: e.p, c: e.c, f: e.f });
+    });
+    if (!items.length) return;
+    App.openModal({ t: 'recipe', id: null, d: { n: '', slot: ({ b: 'b', s: 's', s2: 's' })[sid] || 'm', items: items, plan: false }, from: 'slot' });
   };
   A.addQuick = function () {
     var m = ui.modal, k = parseNum($('qk').value), p = parseNum($('qpp').value) || 0, c = parseNum($('qc').value) || 0, f = parseNum($('qf').value) || 0;
@@ -449,6 +560,7 @@
     var L = logOf(date, true);
     meal.items.forEach(function (it) { var f = P.foodById(S, it.id); if (f) L.e.push(entryFromFood(f, it.g, meal.slot)); });
   }
+  A.toggleUseRecipes = function () { S.profile.useRecipes = !S.profile.useRecipes; commit(); toast(S.profile.useRecipes ? 'Régénérez le plan pour inclure vos repas' : 'Vos repas ne seront plus inclus'); };
   A.copyYesterday = function () {
     var y = logOf(E.add(ui.date, -1));
     if (!y || !y.e.length) { toast('Rien à copier hier'); return; }
@@ -505,7 +617,7 @@
   A.setRepeat = function (el) { S.profile.repeat = +el.dataset.n; commit(); toast('Régénérez le plan pour appliquer'); };
   A.genPlan = function () {
     var mon = E.add(E.mondayOf(E.today()), 7 * ui.pw);
-    var seed = S.plan && S.plan.week === mon ? S.plan.seed + 1 : (S.plan ? S.plan.seed + 1 : 1);
+    var seed = S.plan ? S.plan.seed + 1 : 1;
     S.plan = P.generate(S, mon, seed);
     S.grocery.checked = {};
     commit(); toast('Plan généré');
