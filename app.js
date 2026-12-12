@@ -43,6 +43,8 @@
     weight: '<svg viewBox="0 0 24 24"><path d="M3 18 9 11l4 4 8-10"/><path d="M15 5h6v6"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>',
     add: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    flame: '<svg viewBox="0 0 24 24"><defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc34d"/><stop offset="1" stop-color="#ff5a1f"/></linearGradient></defs><path fill="url(#fg)" stroke="none" d="M12 2c1.1 4.2 5.6 6.1 5.6 11.2A5.6 5.6 0 0 1 12 19a5.6 5.6 0 0 1-5.6-5.8c0-2.3 1.1-3.7 2.3-4.8.3 1.5 1 2.3 1.9 2.7C10.3 7.7 10.9 5 12 2z"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>'
   };
 
@@ -177,10 +179,85 @@
       '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke="url(#rg)" stroke-width="11" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
       '<div class="c"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/></svg><b class="num">' + fr(k) + '</b><span>/ ' + fr(tk) + ' kcal</span></div></div>';
   }
+  /* Série : jours consécutifs avec au moins un aliment noté. Aujourd'hui vide ne casse pas la série ; un jour « ignoré » la prolonge sans la compter. */
+  function dayState(d) {
+    var L = S.log[d];
+    if (L && (L.e || []).length) return 1;
+    if (L && L.skip) return 0;
+    return null;
+  }
+  function streakInfo() {
+    var t0 = E.today(), d = t0, cur = 0, started = false, i;
+    if (dayState(d) === null) d = E.add(d, -1);
+    for (i = 0; i < 3650; i++) {
+      var st = dayState(d);
+      if (st === null) break;
+      cur += st; d = E.add(d, -1);
+    }
+    var keys = Object.keys(S.log).filter(function (k) { return dayState(k) === 1; }).sort(), best = 0, run = 0, prev = null, total = keys.length;
+    keys.forEach(function (k) {
+      if (prev && E.num(k) - E.num(prev) === 1) run++;
+      else { // les jours « ignorés » entre deux jours notés prolongent la série
+        var gapOk = prev && E.num(k) - E.num(prev) > 1;
+        if (gapOk) for (var j = 1; j < E.num(k) - E.num(prev); j++) if (dayState(E.add(prev, j)) !== 0) { gapOk = false; break; }
+        run = gapOk ? run + 1 : 1;
+      }
+      best = Math.max(best, run); prev = k;
+    });
+    return { cur: cur, best: Math.max(best, cur), total: total, today: dayState(t0) === 1 };
+  }
+  App.M.streak = function () {
+    var t0 = E.today(), si = streakInfo(), h = '<h2>Ma série</h2>', mon = E.add(E.mondayOf(t0), -28), cells = '', i;
+    h += '<div class="stk-hero"><div class="stk-fl' + (si.cur ? ' on' : '') + '">' + ICON.flame + '</div><div class="stk-n num">' + si.cur + '</div><div class="stk-l">' + (si.cur > 1 ? 'jours d’affilée' : (si.cur === 1 ? 'jour d’affilée' : 'Pas de série en cours')) + '</div></div>';
+    var ms = [3, 7, 14, 30, 60, 100, 200, 365].filter(function (x) { return x > si.cur; })[0];
+    h += '<p class="small muted center">' + (si.cur === 0 ? 'Notez un aliment aujourd’hui pour lancer votre série.' : (!si.today ? 'Notez un repas aujourd’hui pour garder votre série.' : 'Bravo, aujourd’hui est validé.') + (ms ? ' Prochain palier : ' + ms + ' jours (encore ' + (ms - si.cur) + ').' : '')) + '</p>';
+    h += '<div class="stk-stats"><div class="stat"><b class="num">' + si.cur + '</b><span>Série actuelle</span></div><div class="stat"><b class="num">' + si.best + '</b><span>Record</span></div><div class="stat"><b class="num">' + si.total + '</b><span>Jours notés</span></div></div>';
+    h += '<div class="stk-cal"><div class="stk-wd">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="stk-grid">';
+    for (i = 0; i < 35; i++) {
+      var d = E.add(mon, i), st = dayState(d), cls = (d > t0 ? ' fut' : '') + (st === 1 ? ' on' : (st === 0 ? ' skip' : '')) + (d === t0 ? ' now' : '');
+      cells += '<i class="stk-d' + cls + '" title="' + esc(dlabel(d)) + '">' + E.parse(d).getDate() + '</i>';
+    }
+    h += cells + '</div></div><p class="tiny muted center">5 dernières semaines · un jour compte dès qu’un aliment est noté. Un jour marqué « ne pas compter » ne casse pas la série.</p>';
+    return h + '<button class="btn block mt" data-a="closeModal">Fermer</button>';
+  };
+  App.A.openStreak = function () { openModal({ t: 'streak' }); };
+
+  /* Copier un repas d'un autre jour */
+  function pastMeals(date, slot, all) {
+    var out = [], i, ids = slotIds();
+    for (i = 1; i <= 21; i++) {
+      var d = E.add(date, -i), L = S.log[d]; if (!L || !(L.e || []).length) continue;
+      ids.concat(['_o']).forEach(function (sid) {
+        var es = L.e.filter(function (e) { return sid === '_o' ? ids.indexOf(e.s) < 0 : e.s === sid; });
+        if (!es.length || (!all && sid !== slot)) return;
+        out.push({ d: d, sid: sid, es: es, k: es.reduce(function (a, e) { return a + e.k; }, 0) });
+      });
+    }
+    return out;
+  }
+  App.M.copymeal = function (m) {
+    var list = pastMeals(m.date, m.slot, m.all), h = '<h2>Copier un repas</h2><p class="small muted center" style="margin-top:-6px">Vers : <b>' + esc(SL[m.slot]) + '</b>, ' + esc(dlabel(m.date)) + '</p>';
+    h += '<div class="seg mb"><button class="' + (!m.all ? 'on' : '') + '" data-a="copyAll" data-v="0">Même repas</button><button class="' + (m.all ? 'on' : '') + '" data-a="copyAll" data-v="1">Tous les repas</button></div>';
+    if (!list.length) return h + '<div class="card center muted small">Aucun repas trouvé sur les 3 dernières semaines.</div>';
+    h += list.slice(0, 40).map(function (x, i) {
+      var yd = E.add(m.date, -1) === x.d, nm = x.es.map(function (e) { return e.n.replace(/ \(.*\)/, ''); });
+      return '<button class="list-btn cpy" data-a="copyMeal" data-i="' + i + '"><div class="grow"><b>' + (yd ? 'Hier' : esc(dlabel(x.d))) + ' · ' + (x.sid === '_o' ? 'Autres' : esc(SL[x.sid])) + '</b><div class="tiny muted">' + esc(nm.slice(0, 4).join(', ')) + (nm.length > 4 ? '…' : '') + '</div></div><span class="num small">' + fr(x.k) + ' kcal</span><span class="go">+</span></button>';
+    }).join('');
+    return h;
+  };
+  App.A.openCopyMeal = function (el) { openModal({ t: 'copymeal', slot: el.dataset.slot, date: ui.date, all: false }); };
+  App.A.copyAll = function (el) { ui.modal.all = el.dataset.v === '1'; ui.modalKeep = true; render(); };
+  App.A.copyMeal = function (el) {
+    var m = ui.modal, x = pastMeals(m.date, m.slot, m.all)[+el.dataset.i]; if (!x) return;
+    var L = logOf(m.date, true);
+    x.es.forEach(function (e) { var c = JSON.parse(JSON.stringify(e)); c.s = m.slot; L.e.push(c); });
+    ui.modal = null; commit(); toast('Repas copié : ' + x.es.length + ' aliment(s)');
+  };
+
   function helloHtml() {
     var nm = (S.profile.name || '').trim(), isT = ui.date === E.today();
     return '<div class="hello"><div><h1 class="ttl">' + (isT ? 'Aujourd’hui' : esc(dlabel(ui.date))) + '</h1>' + (nm ? '<span class="small muted">Bonjour ' + esc(nm) + '</span>' : '') + '</div>' +
-      '<div class="row gap-s"><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button><button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button></div></div>';
+      '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button><button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button></div></div>';
   }
   /* Cumul des calories repas après repas (données réelles du journal) */
   function dayChart(L, tg) {
@@ -276,7 +353,7 @@
       var sk = es.reduce(function (a, x) { return a + x.e.k; }, 0);
       var planned = pd && pd.meals.filter(function (m) { return m.slot === sid; })[0];
       h += '<div class="card meal"><div class="hd"><b>' + (sid === '_o' ? 'Autres' : SL[sid]) + '</b><span class="muted small num grow">' + (sk ? fr(sk) + ' kcal' : '') + '</span>' +
-        (sid !== '_o' ? '<button class="btn small soft" data-a="openAdd" data-slot="' + sid + '">+ Ajouter</button>' : '') + '</div>';
+        (sid !== '_o' ? '<button class="iconbtn cpybtn" data-a="openCopyMeal" data-slot="' + sid + '" aria-label="Copier un repas d’un autre jour">' + ICON.copy + '</button><button class="btn small soft" data-a="openAdd" data-slot="' + sid + '">+ Ajouter</button>' : '') + '</div>';
       es.forEach(function (x) {
         var e = x.e;
         h += '<div class="entry" data-a="editEntry" data-i="' + x.i + '"><div class="n"><div>' + esc(e.n) + '</div><div class="tiny muted num">' + (e.g ? fr(e.g) + ' g · ' : '') + 'P ' + fr(e.p) + ' · G ' + fr(e.c) + ' · L ' + fr(e.f) + '</div></div><div class="num small"><b>' + fr(e.k) + '</b> kcal</div></div>';

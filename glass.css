@@ -228,3 +228,26 @@ h2.sech { display: flex; align-items: center; gap: 10px; font-size: 16px; margin
 .sw i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .2s; }
 .sw.on { background: #34c98b; } .sw.on i { transform: translateX(20px); }
 @media (max-width: 360px) { .ringcard .ring { width: 180px; height: 180px; } .ringcard .ring .c b { font-size: 40px; } .hello .ttl { font-size: 26px; } }
+
+/* ---- Série (flamme) et copie de repas ---- */
+.streak { appearance: none; display: inline-flex; align-items: center; gap: 5px; height: 42px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line, var(--line)); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: var(--text); font: inherit; cursor: pointer; }
+.streak svg { width: 20px; height: 20px; filter: grayscale(1) opacity(.55); }
+.streak b { font-size: 16px; font-weight: 700; }
+.streak.on svg { filter: drop-shadow(0 0 6px rgba(255,120,40,.55)); }
+.cpybtn { min-width: 34px; min-height: 34px; padding: 0; display: grid; place-items: center; }
+.cpybtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stk-hero { text-align: center; margin: 4px 0 6px; }
+.stk-fl svg { width: 92px; height: 92px; filter: grayscale(1) opacity(.45); }
+.stk-fl.on svg { filter: drop-shadow(0 0 18px rgba(255,120,40,.6)); }
+.stk-n { font-size: 60px; font-weight: 750; letter-spacing: -.04em; line-height: 1; margin-top: 2px; }
+.stk-l { color: var(--muted); font-size: 16px; margin-top: 4px; }
+.stk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; text-align: center; }
+.stk-cal { background: var(--glass-in, var(--surface2)); border-radius: 20px; padding: 12px; margin-bottom: 10px; }
+.stk-wd, .stk-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.stk-wd span { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 6px; }
+.stk-d { font-style: normal; display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; font-size: 12px; color: var(--muted); background: rgba(128,140,180,.12); }
+.stk-d.on { background: linear-gradient(180deg, #ffb84d, #ff6a2b); color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(255,106,43,.35); }
+.stk-d.skip { background: transparent; border: 1px dashed var(--muted); }
+.stk-d.fut { opacity: .3; }
+.stk-d.now { outline: 2px solid var(--accent); outline-offset: 1px; }
+.list-btn.cpy .go { font-size: 22px; }
