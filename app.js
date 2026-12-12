@@ -95,9 +95,52 @@
 
   /* ---------- Entrées du journal ---------- */
   function entryFromFood(food, g, slot) {
-    var m = P.macrosOf(food, g);
-    return { id: food.id, n: food.n, g: Math.round(g), k: Math.round(m.k), p: r1(m.p), c: r1(m.c), f: r1(m.f), s: slot };
+    var m = P.macrosOf(food, g), o = { id: food.id, n: food.n, g: Math.round(g), k: Math.round(m.k), p: r1(m.p), c: r1(m.c), f: r1(m.f), s: slot };
+    if (food.mi) o.m = food.mi.map(function (v) { return Math.round((v || 0) * g / 100 * 10) / 10; });
+    return o;
   }
+
+  /* ---------- Micronutriments ---------- */
+  var MLAB = App.MLAB = [['fi', 'Fibres', 'g'], ['na', 'Sodium', 'mg'], ['ca', 'Calcium', 'mg'], ['fe', 'Fer', 'mg'], ['mg', 'Magnésium', 'mg'], ['k', 'Potassium', 'mg'], ['zn', 'Zinc', 'mg'], ['vc', 'Vitamine C', 'mg'], ['vd', 'Vitamine D', 'µg'], ['b12', 'Vitamine B12', 'µg'], ['va', 'Vitamine A', 'µg']];
+  var microTargets = App.microTargets = function () {
+    var m = S.profile.sex !== 'f';
+    return [30, 2300, 1000, m ? 11 : 16, m ? 380 : 300, 3500, m ? 12 : 10, m ? 110 : 95, 15, 4, m ? 750 : 650];
+  };
+  function entryMicro(e) {
+    if (e.m) return e.m;
+    var f = e.id && P.foodById(S, e.id);
+    return f && f.mi && e.g ? f.mi.map(function (v) { return v * e.g / 100; }) : null;
+  }
+  /* Totaux micronutriments d'un jour : n = aliments avec données, miss = aliments sans données */
+  var microDay = App.microDay = function (d) {
+    var L = logOf(d) || { e: [] }, t = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], n = 0, miss = 0;
+    L.e.forEach(function (e) {
+      var m = entryMicro(e);
+      if (m) { n++; for (var i = 0; i < 11; i++) t[i] += m[i] || 0; } else miss++;
+    });
+    return { t: t, n: n, miss: miss };
+  };
+  function mFmt(v, i) { return fr(v, i === 7 || i === 8 || i === 9 || i === 3 || i === 6 || i === 0 ? (v < 10 ? 1 : 0) : 0); }
+  function mBar(i, v, tg) {
+    var lab = MLAB[i], pct = Math.min(100, tg ? v / tg * 100 : 0), over = i === 1 && v > tg;
+    return '<div class="macro"><div class="h"><span>' + lab[1] + '</span><span class="num">' + mFmt(v, i) + ' / ' + (i === 1 ? '≤ ' : '') + fr(tg) + ' ' + lab[2] + '</span></div><div class="bar"><i style="width:' + pct.toFixed(0) + '%;background:' + (over ? 'var(--warn)' : 'var(--accent)') + '"></i></div></div>';
+  }
+  App.M.micro = function (m) {
+    var md = microDay(m.date), tg = microTargets(), h = '<h2>Micronutriments — ' + esc(dlabel(m.date)) + '</h2>';
+    if (!md.n) return h + '<p class="muted small">Rien de noté pour ce jour.</p>';
+    for (var i = 0; i < 11; i++) h += mBar(i, md.t[i], tg[i]);
+    h += '<p class="small mt">Sel ≈ <b>' + fr(md.t[1] * 2.5 / 1000, 1) + ' g</b> (sodium × 2,5 ; repère : moins de 6 g par jour).</p>';
+    h += '<p class="tiny muted">Repères indicatifs pour adulte (ANSES/EFSA) selon votre sexe ; le sodium est une limite, pas un objectif. ' + (md.miss ? md.miss + ' ligne(s) du journal sans données micronutriments (saisie rapide, resto, produit sans fiche détaillée) : le total est un minimum. ' : '') + 'Les valeurs de la base sont des moyennes par aliment : lisez-les comme des ordres de grandeur, sur plusieurs jours plutôt qu’un jour isolé.</p>';
+    return h + '<button class="btn block mt" data-a="closeModal">Fermer</button>';
+  };
+  App.A.openMicro = function () { openModal({ t: 'micro', date: ui.date }); };
+  App.A.saveSteps = function () {
+    var v = Math.round(parseNum($('tst').value));
+    if (!(v >= 0 && v <= 100000)) { toast('Nombre de pas invalide'); return; }
+    if (v === 0) delete S.steps[ui.date]; else S.steps[ui.date] = v;
+    commit(); toast('Pas enregistrés');
+  };
+
   App.entryFromFood = entryFromFood;
   function pushRecent(id) {
     S.recents = [id].concat(S.recents.filter(function (x) { return x !== id; })).slice(0, 14);
@@ -137,6 +180,10 @@
       '<div class="t" data-a="pickDay">' + esc(dlabel(d, true)) + (d === t0 ? '<div class="small muted" style="text-transform:none;font-weight:500">Aujourd’hui</div>' : '<div class="small muted" style="text-transform:none;font-weight:500"><a href="#" data-a="toToday">Revenir à aujourd’hui</a></div>') + '</div>' +
       '<button class="iconbtn" data-a="nextDay" aria-label="Jour suivant">›</button></div>';
     h += alertsHtml();
+    if (d === t0 && S.settings.remind !== false) {
+      var lm = Object.keys(S.body).sort().pop(), ds = lm ? Math.round((E.num(t0) - E.num(lm))) : 999, ev = S.settings.bodyEvery || 14;
+      if (ds >= ev && S.onboarded && !ui.dismissed.body) h += '<div class="banner"><div class="grow">📏 ' + (lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos mesures') + ' — c’est le bon moment pour mesures et photo de progression.</div><button class="btn small" data-a="goalert" data-go="body">Ouvrir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="body" aria-label="Fermer">✕</button></div>';
+    }
     // type de jour
     var tags = '<span class="tag' + (tg.type === 'refeed' ? ' warn' : '') + '">' + TYPES[tg.type] + '</span>';
     if (L.resto) tags += ' <span class="tag gray">Restaurant</span>';
@@ -154,6 +201,13 @@
       '<div class="small muted mt-s">Consommé : <b class="num" style="color:var(--text)">' + fr(tot.k) + '</b> kcal</div></div></div>' +
       '<div class="mt">' + macroBar('Protéines', 'var(--pc)', tot.p, tg.p) + macroBar('Glucides', 'var(--cc)', tot.c, tg.c) + macroBar('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>' +
       '<div class="small muted">Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>';
+    // micronutriments + pas
+    var md = microDay(d), mtg = microTargets();
+    if (md.n) h += '<div class="card"><div class="row between mb"><b>Fibres et sodium</b><button class="btn small soft" data-a="openMicro">Tous les micronutriments</button></div>' + mBar(0, md.t[0], mtg[0]) + mBar(1, md.t[1], mtg[1]) + '</div>';
+    var stp = S.steps[d] || 0, sg = S.profile.stepGoal || 8000;
+    h += '<div class="card"><div class="row between"><b>👟 Pas</b><span class="small muted num">' + (stp ? fr(stp) + ' / ' + fr(sg) : 'objectif ' + fr(sg)) + '</span></div>' +
+      (stp ? '<div class="bar mt-s"><i style="width:' + Math.min(100, stp / sg * 100).toFixed(0) + '%;background:var(--accent)"></i></div>' : '') +
+      '<div class="row mt-s"><input id="tst" type="text" inputmode="numeric" placeholder="ex. 7 500" value="' + (stp || '') + '" class="grow"><button class="btn" data-a="saveSteps">Enregistrer</button></div></div>';
     // repas
     var known = slotIds(), pd = planDayFor(d);
     var groups = known.slice();
@@ -549,6 +603,7 @@
     var m = ui.modal, e = logOf(m.date).e[m.i], g = parseNum($('eg').value);
     if (!(g > 0)) { toast('Quantité invalide'); return; }
     var r = g / e.g; e.k = Math.round(e.k * r); e.p = r1(e.p * r); e.c = r1(e.c * r); e.f = r1(e.f * r); e.g = Math.round(g);
+    if (e.m) e.m = e.m.map(function (v) { return Math.round(v * r * 10) / 10; });
     ui.modal = null; commit();
   };
   A.addPlanned = function (el) {

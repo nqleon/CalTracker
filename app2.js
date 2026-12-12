@@ -36,6 +36,7 @@
     var items = [
       ['checkin', '📊', 'Bilan hebdomadaire', due ? 'Prêt — ajustement possible' : 'Résumé de la semaine et ajustements'],
       ['modes', '🎚️', 'Objectif et jours spéciaux', 'Sèche, mini-coupure, repos, réalimentation, récupération'],
+      ['body', '📏', 'Mesures, photos et pas', 'Tour de taille, bras…, photos de progression, pas'],
       ['recipes', '🍱', 'Mes repas', (S.recipes || []).length ? (S.recipes.length + ' repas enregistré(s)') : 'Vos repas habituels en un geste'],
       ['foods', '🥦', 'Mes aliments', Object.keys(S.prefs.fav).length + ' favoris · ' + S.foods.length + ' aliments · préférences'],
       ['guide', '📖', 'Guide : comment ça marche', 'Les calculs expliqués simplement'],
@@ -68,6 +69,9 @@
       '<div class="stat"><b class="num">' + st.nOk + ' / ' + st.nLog + '</b><span>Jours à ±10 % de la cible</span></div>' +
       '<div class="stat"><b class="num">' + (st.avgW != null ? fr(st.avgW, 1) + ' kg' : '—') + '</b><span>Poids moyen' + (diffW != null ? ' (' + (diffW >= 0 ? '+' : '') + fr(diffW, 2) + ' vs sem. préc.)' : '') + '</span></div>' +
       '<div class="stat"><b class="num">' + (st.trendDelta != null ? (st.trendDelta >= 0 ? '+' : '') + fr(st.trendDelta, 2) + ' kg' : '—') + '</b><span>Variation de tendance</span></div></div>';
+    var mf = 0, mn = 0, mc = 0, sp = 0, sc = 0;
+    for (var di = 0; di < 7; di++) { var dd = E.add(mon, di), mdx = App.microDay(dd); if (mdx.n) { mf += mdx.t[0]; mn += mdx.t[1]; mc++; } if (S.steps[dd]) { sp += S.steps[dd]; sc++; } }
+    if (mc || sc) h += '<div class="grid2 mb">' + (mc ? '<div class="stat"><b class="num">' + fr(mf / mc) + ' g</b><span>Fibres / jour (cible 30)</span></div><div class="stat"><b class="num">' + fr(mn / mc) + ' mg</b><span>Sodium / jour (≤ 2 300)</span></div>' : '') + (sc ? '<div class="stat"><b class="num">' + fr(sp / sc) + '</b><span>Pas / jour</span></div>' : '') + '</div>';
     if (st.nLog && st.nProt < st.nLog * 0.6) h += '<div class="banner warn"><div class="grow">Protéines sous la cible la plupart des jours : c’est le levier le plus utile pour préserver le muscle.</div></div>';
     // ajustement
     var res = E.checkin(S, t0), due = E.checkinDue(S, t0);
@@ -234,6 +238,7 @@
   function openFood(id) {
     var f = id ? P.foodById(S, id) : { n: '', s: 'au', r: 'P', k: '', p: '', c: '', f: '', pg: 100, sl: 'm' };
     var copy = {}; Object.keys(f).forEach(function (k) { if (k !== '_n') copy[k] = f[k]; });
+    if (f.mi) { copy.mi = f.mi.slice(); copy.fi = f.mi[0]; copy.na = f.mi[1]; }
     App.openModal({ t: 'food', id: id, f: copy });
   }
   M.food = function (m) {
@@ -242,6 +247,7 @@
     h += '<div class="grid2"><label class="field"><span>Rayon</span><select id="fs">' + window.SECTIONS.map(function (s) { return '<option value="' + s[0] + '"' + (f.s === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="field"><span>Rôle dans les repas</span><select id="fr">' + Object.keys(window.ROLES).map(function (r) { return '<option value="' + r + '"' + (f.r === r ? ' selected' : '') + '>' + window.ROLES[r] + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="grid4"><label class="field"><span>kcal</span><input id="fk" type="text" inputmode="decimal" value="' + f.k + '"></label><label class="field"><span>Prot.</span><input id="fp" type="text" inputmode="decimal" value="' + f.p + '"></label><label class="field"><span>Gluc.</span><input id="fc" type="text" inputmode="decimal" value="' + f.c + '"></label><label class="field"><span>Lip.</span><input id="ff2" type="text" inputmode="decimal" value="' + f.f + '"></label></div><p class="tiny muted" style="margin-top:-6px">pour 100 g (poids cru pour viandes, pâtes, riz…)</p>';
+    h += '<div class="grid2"><label class="field"><span>Fibres (g /100 g)</span><input id="ffi" type="text" inputmode="decimal" value="' + (f.fi != null ? f.fi : '') + '"></label><label class="field"><span>Sodium (mg /100 g)</span><input id="fna" type="text" inputmode="decimal" value="' + (f.na != null ? f.na : '') + '"></label></div>';
     h += '<label class="field"><span>Portion habituelle (g)</span><input id="fg" type="text" inputmode="decimal" value="' + f.pg + '"></label>';
     h += '<div class="small muted mb">Moments où il peut apparaître dans le plan</div><div class="row wrap gap-s mb">' + [['b', 'Petit-déj.'], ['m', 'Repas'], ['s', 'Collation']].map(function (x) { return '<button class="chip' + (f.sl.indexOf(x[0]) >= 0 ? ' on' : '') + '" data-a="foodSlot" data-s="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="grid2"><label class="field"><span>1 pièce = … g (option)</span><input id="fpc" type="text" inputmode="decimal" value="' + (f.pc || '') + '"></label><label class="field"><span>Nom de la pièce</span><input id="fpn" type="text" value="' + esc(f.pn || '') + '" placeholder="œuf, tranche…"></label></div>';
@@ -250,7 +256,7 @@
     return h;
   };
   function syncFoodForm() {
-    var f = ui.modal.f; f.n = $('fn').value; f.s = $('fs').value; f.r = $('fr').value; f.k = $('fk').value; f.p = $('fp').value; f.c = $('fc').value; f.f = $('ff2').value; f.pg = $('fg').value; f.pc = $('fpc').value; f.pn = $('fpn').value;
+    var f = ui.modal.f; f.n = $('fn').value; f.s = $('fs').value; f.r = $('fr').value; f.k = $('fk').value; f.p = $('fp').value; f.c = $('fc').value; f.f = $('ff2').value; f.pg = $('fg').value; f.pc = $('fpc').value; f.pn = $('fpn').value; f.fi = $('ffi').value; f.na = $('fna').value;
   }
   A.foodSlot = function (el) {
     syncFoodForm(); var f = ui.modal.f, s = el.dataset.s;
@@ -267,6 +273,12 @@
     if (pc > 0) { o.pc = pc; o.pn = (f.pn || '').trim() || 'pièce'; }
     if (f.t) o.t = f.t;
     if (f.bc) o.bc = f.bc;
+    var fiv = parseNum(f.fi), nav = parseNum(f.na);
+    if (fiv >= 0 || nav >= 0 || f.mi) {
+      var mi = f.mi ? f.mi.slice() : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      if (fiv >= 0) mi[0] = fiv; if (nav >= 0) mi[1] = nav;
+      o.mi = mi;
+    }
     var i = -1; S.custom.forEach(function (x, j) { if (x.id === o.id) i = j; });
     if (i >= 0) S.custom[i] = o; else S.custom.push(o);
     if (!m.id && !m.fromScan) S.prefs.fav[o.id] = 1;
@@ -405,6 +417,123 @@
     S.savedPlans = S.savedPlans.filter(function (x) { return x.id !== el.dataset.id; }); ui.modalKeep = true; commit();
   };
 
+  /* ---------- Mesures, photos, pas ---------- */
+  var SITES = [['waist', 'Taille'], ['hips', 'Hanches'], ['chest', 'Poitrine'], ['shoulders', 'Épaules'], ['arm', 'Bras'], ['thigh', 'Cuisse'], ['calf', 'Mollet']];
+  var POSES = [['face', 'Face'], ['side', 'Profil'], ['back', 'Dos']];
+  function loadPhotos() {
+    if (ui.photos || ui._pl) return;
+    ui._pl = true;
+    window.Body.all().then(function (l) { ui.photos = l; ui._pl = false; render(); }).catch(function () { ui.photos = []; ui.photoErr = true; ui._pl = false; render(); });
+  }
+  function lineSvg(pts, unit) {
+    if (pts.length < 2) return '<p class="muted small center" style="padding:20px 0">Deux mesures minimum pour voir la courbe.</p>';
+    var W = 340, H = 160, pl = 36, pr = 8, pt = 10, pb = 22, x0 = E.num(pts[0].d), x1 = Math.max(E.num(pts[pts.length - 1].d), x0 + 1);
+    var vals = pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, vals) - 0.5, hi = Math.max.apply(null, vals) + 0.5;
+    var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); }, Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
+    var o = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">';
+    for (var i = 0; i <= 3; i++) { var v = lo + (hi - lo) * i / 3, y = Y(v); o += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)"/><text x="' + (pl - 5) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>'; }
+    o += '<polyline fill="none" style="stroke:var(--accent)" stroke-width="2.6" stroke-linejoin="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') + '"/>';
+    pts.forEach(function (p) { o += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="3" style="fill:var(--accent)"/>'; });
+    return o + '<text x="' + pl + '" y="' + (H - 5) + '">' + dlabel(pts[0].d).replace('.', '') + '</text><text x="' + (W - pr) + '" y="' + (H - 5) + '" text-anchor="end">' + dlabel(pts[pts.length - 1].d).replace('.', '') + '</text></svg>';
+  }
+  V.body = function () {
+    var tab = ui.bt || 'meas', t0 = E.today();
+    var h = back() + '<h1>Mesures, photos et pas</h1><div class="seg mb"><button class="' + (tab === 'meas' ? 'on' : '') + '" data-a="bTab" data-v="meas">Mesures</button><button class="' + (tab === 'photo' ? 'on' : '') + '" data-a="bTab" data-v="photo">Photos</button><button class="' + (tab === 'steps' ? 'on' : '') + '" data-a="bTab" data-v="steps">Pas</button></div>';
+    if (tab === 'meas') {
+      var dates = Object.keys(S.body).sort(), last = {};
+      dates.forEach(function (d) { SITES.forEach(function (x) { if (S.body[d][x[0]]) last[x[0]] = S.body[d][x[0]]; }); });
+      h += '<div class="card"><h3>Nouvelles mesures</h3><p class="tiny muted">En cm, détendu, même heure et mêmes repères à chaque fois (taille : au niveau du nombril ; bras : au milieu, détendu). Laissez vide ce que vous ne mesurez pas.</p><label class="field"><span>Date</span><input id="bd" type="date" value="' + t0 + '" max="' + t0 + '"></label><div class="grid2">' +
+        SITES.map(function (x) { return '<label class="field"><span>' + x[1] + ' (cm)</span><input id="bm-' + x[0] + '" type="text" inputmode="decimal" placeholder="' + (last[x[0]] ? fr(last[x[0]], 1) : '') + '"></label>'; }).join('') + '</div><button class="btn primary block" data-a="saveMeas">Enregistrer</button></div>';
+      var site = ui.bsite || 'waist';
+      h += '<div class="card"><div class="row wrap gap-s mb">' + SITES.map(function (x) { return '<button class="chip' + (site === x[0] ? ' on' : '') + '" data-a="bSite" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        lineSvg(dates.filter(function (d) { return S.body[d][site]; }).map(function (d) { return { d: d, v: S.body[d][site] }; })) + '</div>';
+      if (dates.length) {
+        h += '<h2>Historique</h2><div class="card" style="padding:4px 14px">' + dates.slice().reverse().slice(0, 12).map(function (d, ix, arr) {
+          var prevD = dates[dates.indexOf(d) - 1];
+          return '<div class="item"><div class="grow"><b>' + esc(dlabel(d)) + '</b><div class="tiny muted num">' + SITES.filter(function (x) { return S.body[d][x[0]]; }).map(function (x) {
+            var v = S.body[d][x[0]], pv = null; for (var j = dates.indexOf(d) - 1; j >= 0; j--) if (S.body[dates[j]][x[0]]) { pv = S.body[dates[j]][x[0]]; break; }
+            return x[1] + ' ' + fr(v, 1) + (pv != null ? ' (' + (v - pv >= 0 ? '+' : '') + fr(v - pv, 1) + ')' : '');
+          }).join(' · ') + '</div></div><button class="iconbtn" data-a="delMeas" data-d="' + d + '" aria-label="Supprimer">✕</button></div>';
+        }).join('') + '</div>';
+      }
+      h += '<div class="card flat"><h3>Pourquoi mesurer ?</h3><p class="small muted">Le poids seul ne dit pas où vous gagnez ou perdez. Une taille qui baisse avec un poids stable, ou des bras et cuisses qui montent en prise de masse, confirment que le travail paie. Comparez des tendances sur 3 à 4 semaines, pas d’un jour à l’autre.</p></div>';
+    } else if (tab === 'photo') {
+      loadPhotos();
+      var pose = ui.pose || 'face';
+      h += '<div class="card"><h3>Photo de progression</h3><p class="tiny muted">Stockée uniquement sur cet appareil, jamais envoyée. Même lumière, même distance, même pose à chaque fois.</p><div class="row wrap gap-s mb">' + POSES.map(function (x) { return '<button class="chip' + (pose === x[0] ? ' on' : '') + '" data-a="bPose" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="grid2"><label class="btn block" style="text-align:center">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" data-c="photoIn" style="display:none"></label><label class="btn block" style="text-align:center">🖼️ Photothèque<input type="file" accept="image/*" data-c="photoIn" style="display:none"></label></div></div>';
+      var ph = ui.photos;
+      if (!ph) h += '<p class="muted small center">Chargement…</p>';
+      else if (ui.photoErr) h += '<div class="banner warn"><div class="grow">Le stockage des photos n’est pas disponible sur ce navigateur.</div></div>';
+      else if (!ph.length) h += '<div class="card center muted small">Aucune photo pour l’instant.</div>';
+      else {
+        var cnt = ph.filter(function (p) { return p.pose === pose; }).length;
+        if (cnt >= 2) h += '<button class="btn block mb" data-a="cmpPhotos">↔ Comparer la première et la dernière (' + POSES.filter(function (x) { return x[0] === pose; })[0][1].toLowerCase() + ')</button>';
+        var byDate = {}; ph.forEach(function (p) { (byDate[p.date] = byDate[p.date] || []).push(p); });
+        Object.keys(byDate).sort().reverse().forEach(function (d) {
+          h += '<h2>' + esc(dlabel(d)) + '</h2><div class="pgrid">' + byDate[d].map(function (p) { return '<div class="pth" data-a="viewPhoto" data-id="' + p.id + '"><img src="' + p.data + '" alt="" loading="lazy"><span>' + POSES.filter(function (x) { return x[0] === p.pose; })[0][1] + '</span></div>'; }).join('') + '</div>';
+        });
+      }
+    } else {
+      var sg = S.profile.stepGoal || 8000, days = [], i;
+      for (i = 0; i < 14; i++) days.push(E.add(t0, -i));
+      var vals = days.map(function (d) { return S.steps[d] || 0; }), n7 = vals.slice(0, 7).filter(Boolean), n14 = vals.filter(Boolean);
+      var avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : null; };
+      h += '<div class="grid2 mb"><div class="stat"><b class="num">' + (avg(n7) != null ? fr(avg(n7)) : '—') + '</b><span>Moyenne 7 jours</span></div><div class="stat"><b class="num">' + (avg(n14) != null ? fr(avg(n14)) : '—') + '</b><span>Moyenne 14 jours</span></div></div>';
+      h += '<div class="card"><h3>Saisir des pas</h3><p class="tiny muted">Recopiez le chiffre de l’app Santé (iPhone) ou Google Fit. Une app web ne peut pas lire Santé directement.</p><div class="row wrap"><input id="sd" type="date" value="' + t0 + '" max="' + t0 + '" style="max-width:160px"><input id="sv" type="text" inputmode="numeric" placeholder="ex. 8 500" class="grow"><button class="btn primary" data-a="saveStepsDay">Enregistrer</button></div>' +
+        '<div class="row mt"><span class="small muted grow">Objectif quotidien</span><input id="sg" type="text" inputmode="numeric" value="' + sg + '" style="max-width:100px;text-align:center"><button class="btn small" data-a="saveStepGoal">OK</button></div></div>';
+      h += '<div class="card"><div class="stepbars">' + days.slice().reverse().map(function (d, ix) {
+        var v = S.steps[d] || 0, hh = v ? Math.max(4, Math.min(1, v / (sg * 1.5)) * 80) : 3;
+        return '<div><i class="' + (v >= sg ? '' : 'off') + '" style="height:' + hh + 'px"></i><span>' + E.parse(d).getDate() + '</span></div>';
+      }).join('') + '</div><p class="tiny muted mt-s">14 derniers jours · barre pleine = objectif atteint.</p></div>';
+      h += '<div class="card flat"><p class="small muted">Les pas ne modifient pas vos objectifs : votre dépense réelle est déjà mesurée par l’évolution de votre poids. Ils servent à repérer une baisse d’activité (souvent la vraie cause d’une perte qui ralentit).</p></div>';
+    }
+    return h;
+  };
+  A.bTab = function (el) { ui.bt = el.dataset.v; render(); };
+  A.bSite = function (el) { ui.bsite = el.dataset.v; render(); };
+  A.bPose = function (el) { ui.pose = el.dataset.v; render(); };
+  A.saveMeas = function () {
+    var d = $('bd').value || E.today(), o = {}, any = false;
+    SITES.forEach(function (x) { var v = parseNum($('bm-' + x[0]).value); if (v > 10 && v < 250) { o[x[0]] = Math.round(v * 10) / 10; any = true; } });
+    if (!any) { toast('Saisissez au moins une mesure (en cm)'); return; }
+    S.body[d] = Object.assign(S.body[d] || {}, o); commit(); toast('Mesures enregistrées');
+  };
+  A.delMeas = function (el) { delete S.body[el.dataset.d]; commit(); };
+  A.saveStepsDay = function () {
+    var d = $('sd').value || E.today(), v = Math.round(parseNum($('sv').value));
+    if (!(v >= 0 && v <= 100000)) { toast('Nombre de pas invalide'); return; }
+    if (v === 0) delete S.steps[d]; else S.steps[d] = v; commit(); toast('Pas enregistrés');
+  };
+  A.saveStepGoal = function () { var v = Math.round(parseNum($('sg').value)); if (!(v >= 1000 && v <= 50000)) { toast('Objectif invalide'); return; } S.profile.stepGoal = v; commit(); toast('Objectif mis à jour'); };
+  I.photoIn = function (el) {
+    var f = el.files && el.files[0]; if (!f) return;
+    var pose = ui.pose || 'face';
+    toast('Enregistrement de la photo…');
+    window.Body.compress(f).then(function (data) {
+      return window.Body.add({ id: 'ph_' + Date.now().toString(36), date: E.today(), pose: pose, data: data, t: Date.now() });
+    }).then(function () { ui.photos = null; ui.photoErr = false; render(); toast('Photo enregistrée'); }).catch(function () { toast('Photo impossible à enregistrer'); });
+    el.value = '';
+  };
+  M.photo = function (m) {
+    var p = (ui.photos || []).filter(function (x) { return x.id === m.id; })[0]; if (!p) return '';
+    var w = E.trendAt ? null : null, ser = E.trendSeries(S.weights), tr = E.trendAt(ser, p.date);
+    return '<h2>' + esc(dlabel(p.date, true)) + '</h2><p class="small muted">' + POSES.filter(function (x) { return x[0] === p.pose; })[0][1] + (tr != null ? ' · poids de tendance ' + fr(tr, 1) + ' kg' : '') + '</p><img src="' + p.data + '" alt="" style="width:100%;border-radius:12px;display:block"><div class="grid2 mt"><button class="btn danger" data-a="delPhoto" data-id="' + p.id + '">Supprimer</button><button class="btn" data-a="closeModal">Fermer</button></div>';
+  };
+  A.viewPhoto = function (el) { App.openModal({ t: 'photo', id: el.dataset.id }); };
+  A.delPhoto = function (el) {
+    if (!confirm('Supprimer cette photo définitivement ?')) return;
+    window.Body.del(el.dataset.id).then(function () { ui.photos = null; ui.modal = null; render(); }).catch(function () { toast('Suppression impossible'); });
+  };
+  A.cmpPhotos = function () { App.openModal({ t: 'cmp', pose: ui.pose || 'face' }); };
+  M.cmp = function (m) {
+    var l = (ui.photos || []).filter(function (x) { return x.pose === m.pose; }).sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.t - b.t); });
+    if (l.length < 2) return '<h2>Comparer</h2><p class="muted small">Il faut deux photos de la même pose.</p>';
+    var a = l[0], b = l[l.length - 1], ser = E.trendSeries(S.weights);
+    function cap(p) { var tr = E.trendAt(ser, p.date); return '<div class="center"><img src="' + p.data + '" alt="" style="width:100%;border-radius:10px"><div class="small"><b>' + esc(dlabel(p.date)) + '</b></div>' + (tr != null ? '<div class="tiny muted">' + fr(tr, 1) + ' kg</div>' : '') + '</div>'; }
+    return '<h2>Avant / maintenant</h2><div class="grid2">' + cap(a) + cap(b) + '</div><p class="tiny muted mt">' + Math.round((E.num(b.date) - E.num(a.date))) + ' jours d’écart.</p><button class="btn block mt" data-a="closeModal">Fermer</button>';
+  };
+
   /* ---------- Profil & réglages ---------- */
   V.profile = function () {
     var p = S.profile, W = E.weightNow(S), f = ui.f;
@@ -419,7 +548,8 @@
       '<div class="small muted" id="gkg">≈ ' + fr(p.pG / W, 2) + ' g/kg de protéines · ' + fr(p.fG / W, 2) + ' g/kg de lipides (poids de tendance : ' + fr(W, 1) + ' kg)</div>' +
       '<button class="btn small mt" data-a="recalcMacros">Recalculer : 2,2 g/kg · 0,8 g/kg</button></div>';
     h += '<div class="card"><h3>Application</h3><div class="mb"><span class="small muted">Thème</span>' + seg('theme', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], S.settings.theme) + '</div>' +
-      '<label class="check' + (S.settings.auto ? ' on' : '') + '" data-a="toggleAuto" style="border:0"><span class="box">✓</span><div class="grow">Ajustement automatique chaque semaine<div class="tiny muted">Sinon, vous validez le bilan à la main.</div></div></label></div>';
+      '<label class="check' + (S.settings.auto ? ' on' : '') + '" data-a="toggleAuto" style="border:0"><span class="box">✓</span><div class="grow">Ajustement automatique chaque semaine<div class="tiny muted">Sinon, vous validez le bilan à la main.</div></div></label>' +
+      '<label class="check' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemind" style="border:0"><span class="box">✓</span><div class="grow">Rappel mesures et photo (dans l’app)<div class="tiny muted">Un bandeau apparaît dans « Aujourd’hui » tous les ' + (S.settings.bodyEvery || 14) + ' jours. Pas de notification système : une app sans serveur ne peut pas en envoyer.</div></div></label></div>';
     h += '<button class="btn primary block" data-a="saveProfile">Enregistrer</button>';
     return h;
   };
@@ -428,6 +558,7 @@
     $('gkg').textContent = '≈ ' + fr(p / W, 2) + ' g/kg de protéines · ' + fr(f / W, 2) + ' g/kg de lipides';
   };
   A.recalcMacros = function () { var W = E.weightNow(S); $('ppg').value = Math.round(2.2 * W); $('pfg').value = Math.round(0.8 * W); I.gkg(); };
+  A.toggleRemind = function () { S.settings.remind = S.settings.remind === false; ui.modalKeep = true; commit(); };
   A.toggleAuto = function () { S.settings.auto = !S.settings.auto; ui.modalKeep = true; commit(); };
   var prevFseg = A.fseg;
   A.fseg = function (el) {
@@ -468,6 +599,7 @@
       '<details><summary class="small muted" style="cursor:pointer">Ou coller le texte de la sauvegarde</summary><textarea id="imptext" class="mt-s" placeholder="Collez ici…"></textarea><button class="btn block mt-s" data-a="importText">Importer ce texte</button></details></div>';
     h += '<div class="card"><h3>Tableurs (CSV)</h3><div class="grid2"><button class="btn" data-a="csvW">Poids</button><button class="btn" data-a="csvL">Journal</button></div></div>';
     h += '<div class="card"><h3>Stockage</h3><p class="small muted" id="persist">Vérification…</p><p class="tiny muted">Sur iPhone, installez l’app sur l’écran d’accueil : le stockage y est conservé durablement, contrairement à un onglet Safari.</p></div>';
+    h += '<div class="card"><h3>Photos de progression</h3><p class="small muted">Les photos sont stockées à part (elles pèsent plus lourd) et ne sont pas dans la sauvegarde principale. Exportez-les aussi si vous changez de téléphone.</p><div class="grid2"><button class="btn" data-a="exportPhotos">Exporter les photos</button><label class="btn" style="text-align:center">Importer<input type="file" accept=".json,application/json" data-c="impPhotos" style="display:none"></label></div></div>';
     h += '<button class="btn danger block" data-a="wipe">Effacer toutes mes données</button>';
     setTimeout(function () {
       var el = $('persist'); if (!el) return;
@@ -512,10 +644,28 @@
     var r = new FileReader(); r.onload = function () { doImport(String(r.result)); }; r.onerror = function () { toast('Lecture impossible'); }; r.readAsText(f);
   };
   A.importText = function () { var t = $('imptext').value.trim(); if (!t) { toast('Collez d’abord le texte'); return; } doImport(t); };
+  A.exportPhotos = function () {
+    window.Body.all().then(function (l) {
+      if (!l.length) { toast('Aucune photo à exporter'); return; }
+      download('caltracker-photos-' + stamp() + '.json', JSON.stringify({ app: 'muscu-nutri-photos', photos: l }), 'application/json'); toast(l.length + ' photo(s) exportée(s)');
+    }).catch(function () { toast('Export impossible'); });
+  };
+  I.impPhotos = function (el) {
+    var f = el.files && el.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var o = JSON.parse(String(r.result)); if (!o || o.app !== 'muscu-nutri-photos' || !Array.isArray(o.photos)) throw 0;
+        var ok = o.photos.filter(function (p) { return p && p.id && p.data && /^data:image\//.test(p.data) && /^\d{4}-\d{2}-\d{2}$/.test(p.date); });
+        Promise.all(ok.map(function (p) { return window.Body.add({ id: String(p.id), date: p.date, pose: p.pose || 'face', data: p.data, t: p.t || 0 }); })).then(function () { ui.photos = null; toast(ok.length + ' photo(s) importée(s)'); });
+      } catch (e) { toast('Fichier de photos invalide'); }
+    };
+    r.readAsText(f); el.value = '';
+  };
   A.wipe = function () {
     if (!confirm('Effacer définitivement toutes vos données ? Pensez à exporter une sauvegarde avant.')) return;
     if (!confirm('Dernière confirmation : tout supprimer ?')) return;
-    var fresh = Store.defaultState(); Object.keys(S).forEach(function (k) { delete S[k]; }); Object.assign(S, fresh); Store.rebuildFoods(S);
+    var fresh = Store.defaultState(); Object.keys(S).forEach(function (k) { delete S[k]; }); Object.assign(S, fresh); Store.rebuildFoods(S); try { window.Body.clear(); } catch (e) {} ui.photos = null;
     ui.tab = 'today'; ui.sub = null; ui.onb = { step: 0 }; commit();
   };
 
@@ -540,8 +690,9 @@
     h += det('10. Récupération après une sèche', '<p>Plutôt qu’un retour brutal, les calories remontent de +100 à +200 kcal par semaine (via les glucides) jusqu’au maintien (ou léger surplus). Si la tendance monte à plus de 0,35 %/sem, la montée est suspendue. Les 0,5 à 1,5 premiers kilos pris sont surtout de l’eau et du glycogène qui se reconstituent : c’est normal et sain.</p>');
     h += det('11. Plan de repas et courses', '<p>Pour chaque repas, l’application choisit une source de protéines, un féculent, des légumes et, si besoin, un peu de lipides, puis calcule les grammes pour atteindre les macros du repas. Les quantités sont arrondies, puis les féculents sont réajustés pour coller aux calories du jour. La liste de courses additionne les quantités de la semaine, regroupées par rayon.</p><p>Les aliments viennent de la base intégrée : vos <b>favoris ★</b> passent en premier (si vous en avez au moins 4 pour un rôle, seuls eux sont utilisés), sinon l’application complète avec des aliments courants. Les aliments <b>exclus 🚫</b> et ceux qui ne respectent pas vos <b>préférences</b> (végétarien, sans lactose…) ne sont jamais proposés.</p>');
     h += det('12. Base d’aliments, favoris et repas enregistrés', '<p>La base intègre plus de 300 aliments (valeurs moyennes pour 100 g, ordre de grandeur des tables Ciqual/ANSES et USDA : elles varient selon les marques et la cuisson). Une valeur ne vous convient pas ? Ouvrez l’aliment (Plus › Mes aliments, ✎) et corrigez-la ; vous pouvez revenir à l’original. Vous pouvez aussi créer vos aliments ou scanner un code-barres.</p><p><b>Favoris</b> : touchez ★ à côté d’un aliment. Un aliment que vous ajoutez 3 fois à votre journal devient favori tout seul. <b>Exclus</b> : 🚫 pour ne plus jamais le voir dans les propositions du plan.</p><p><b>Mes repas</b> : enregistrez un repas habituel (« 💾 Enregistrer comme repas » sous un repas du journal) puis ajoutez-le en un geste, avec un multiplicateur de portion. Activez « Utiliser dans le plan » pour qu’il apparaisse dans la semaine, quantités adaptées à vos objectifs. <b>Plans enregistrés</b> : dans l’onglet Repas, enregistrez le plan de la semaine et réappliquez-le plus tard.</p>');
-    h += det('13. Limites et sécurité', '<p>Cette application est un outil d’aide à la décision, <b>pas un avis médical</b>. Elle est destinée aux adultes en bonne santé. Ne l’utilisez pas pour perdre du poids si votre IMC est inférieur à 18,5, en cas d’antécédents de troubles alimentaires, de grossesse ou d’allaitement, ou de pathologie : demandez l’avis d’un professionnel de santé. Les valeurs nutritionnelles intégrées sont des moyennes ; modifiez-les selon vos emballages.</p>');
-    h += det('14. Vos données', '<p>Aucun compte, aucun serveur : tout reste dans le stockage local de ce téléphone, même hors ligne. Exportez régulièrement une sauvegarde (Plus › Mes données). Sur iPhone, ouvrez l’app depuis l’écran d’accueil (Partager › Sur l’écran d’accueil).</p>');
+    h += det('13. Micronutriments, mesures, photos et pas', '<p><b>Micronutriments</b> : chaque aliment de la base porte des valeurs pour 11 éléments (fibres, sodium, calcium, fer, magnésium, potassium, zinc, vitamines C, D, B12 et A). Le journal les additionne ; le détail s’ouvre depuis « Aujourd’hui ». Ce sont des <b>moyennes par aliment</b> (ordre de grandeur) : fiez-vous aux tendances sur plusieurs jours. Les repères sont ceux d’un adulte (ANSES/EFSA) ; le sodium est une <b>limite</b> (≈ 6 g de sel). Les lignes sans données (saisie rapide, resto) ne sont pas comptées : le total est alors un minimum.</p><p><b>Mesures et photos</b> : la balance ne montre pas où le corps change. Mesurez au même endroit, dans les mêmes conditions, toutes les 2 à 4 semaines ; comparez des tendances. Les photos restent sur votre téléphone.</p><p><b>Pas</b> : saisis à la main (une app web ne peut pas lire Santé). Ils n’ajustent pas vos objectifs, ils aident à repérer une baisse d’activité.</p>');
+    h += det('14. Limites et sécurité', '<p>Cette application est un outil d’aide à la décision, <b>pas un avis médical</b>. Elle est destinée aux adultes en bonne santé. Ne l’utilisez pas pour perdre du poids si votre IMC est inférieur à 18,5, en cas d’antécédents de troubles alimentaires, de grossesse ou d’allaitement, ou de pathologie : demandez l’avis d’un professionnel de santé. Les valeurs nutritionnelles intégrées sont des moyennes ; modifiez-les selon vos emballages.</p>');
+    h += det('15. Vos données', '<p>Aucun compte, aucun serveur : tout reste dans le stockage local de ce téléphone, même hors ligne. Exportez régulièrement une sauvegarde (Plus › Mes données). Sur iPhone, ouvrez l’app depuis l’écran d’accueil (Partager › Sur l’écran d’accueil).</p>');
     h += '<h2>Sources</h2><div class="card small"><ul style="margin:0;padding-left:18px">' +
       '<li><a href="https://pubmed.ncbi.nlm.nih.gov/24864135/" target="_blank" rel="noopener">Helms et al. 2014 — Recommandations fondées sur les preuves pour la préparation de compétition de bodybuilding naturel : nutrition (JISSN)</a></li>' +
       '<li><a href="https://link.springer.com/article/10.1186/1550-2783-11-7" target="_blank" rel="noopener">Trexler et al. 2014 — Adaptation métabolique à la perte de poids : implications pour l’athlète (JISSN)</a></li>' +

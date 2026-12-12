@@ -8,11 +8,13 @@
     return {
       v: 2,
       onboarded: false,
-      profile: { sex: 'm', age: 30, height: 178, weight0: 80, activity: 1.55, bf: null, goalWeight: null, pG: 176, fG: 64, pWeight: 80, meals: 4, repeat: 1 },
+      profile: { sex: 'm', age: 30, height: 178, weight0: 80, activity: 1.55, bf: null, goalWeight: null, pG: 176, fG: 64, pWeight: 80, meals: 4, repeat: 1, stepGoal: 8000 },
       phase: { type: 'cut', start: null, rate: 0.6, weeks: null, returnTo: null, step: 150, goal: 'maintain', rampKcal: null },
       targets: { kcal: 2200, tdee: 2700, tdeeSrc: 'formule', updated: null },
       special: { restDays: [], restCut: 8, refeedOn: false, refeedDay: 5 },
       weights: {},
+      body: {},
+      steps: {},
       custom: [],
       prefs: { fav: {}, ex: {}, use: {} },
       diet: {},
@@ -23,7 +25,7 @@
       plan: null,
       grocery: { checked: {}, extra: [] },
       history: [],
-      settings: { auto: true, lastExport: null, theme: 'auto' }
+      settings: { auto: true, lastExport: null, theme: 'auto', remind: true, bodyEvery: 14 }
     };
   }
 
@@ -44,9 +46,9 @@
   /* Base intégrée (lecture seule) + aliments personnels / modifiés. 'foods' n'est jamais enregistré : reconstruit au chargement. */
   function rebuildFoods(S) {
     var arr = [], by = {};
-    (root.FOODS_BASE || []).forEach(function (f) { var o = {}; for (var k in f) o[k] = f[k]; o._n = norm(f.n); arr.push(o); by[o.id] = o; });
+    (root.FOODS_BASE || []).forEach(function (f) { var o = {}; for (var k in f) o[k] = f[k]; o._n = norm(f.n); if (root.MICRO && root.MICRO[f.id]) o.mi = root.MICRO[f.id]; arr.push(o); by[o.id] = o; });
     (S.custom || []).forEach(function (c) {
-      var o = {}; for (var k in c) o[k] = c[k]; o._n = norm(c.n); o.cu = 1;
+      var o = {}; for (var k in c) o[k] = c[k]; o._n = norm(c.n); o.cu = 1; if (!o.mi && root.MICRO && root.MICRO[o.id]) o.mi = root.MICRO[o.id];
       if (by[o.id]) { o.ov = 1; arr[arr.indexOf(by[o.id])] = o; } else arr.push(o);
       by[o.id] = o;
     });
@@ -84,6 +86,8 @@
     if (!Array.isArray(st.custom)) st.custom = [];
     if (!st.prefs || typeof st.prefs !== 'object') st.prefs = { fav: {}, ex: {}, use: {} };
     ['fav', 'ex', 'use'].forEach(function (k) { if (!st.prefs[k] || typeof st.prefs[k] !== 'object') st.prefs[k] = {}; });
+    if (!st.body || typeof st.body !== 'object') st.body = {};
+    if (!st.steps || typeof st.steps !== 'object') st.steps = {};
     if (!st.diet || typeof st.diet !== 'object') st.diet = {};
     if (!Array.isArray(st.recipes)) st.recipes = [];
     if (!Array.isArray(st.savedPlans)) st.savedPlans = [];

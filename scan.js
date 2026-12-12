@@ -139,6 +139,11 @@
       var brand = String(prod.brands || '').split(',')[0].trim();
       if (brand && name.toLowerCase().indexOf(brand.toLowerCase()) < 0) name = name ? name + ' (' + brand + ')' : brand;
       f.n = name;
+      // micronutriments (Open Food Facts : g pour 100 g -> mg / µg)
+      var gm = function (k, mul) { var v = num100(n, k); return v != null ? Math.round(v * mul * 10) / 10 : 0; };
+      var sod = num100(n, 'sodium'); if (sod == null) { var sa = num100(n, 'salt'); sod = sa != null ? sa / 2.5 : null; }
+      var mi = [gm('fiber', 1), sod != null ? Math.round(sod * 1000) : 0, gm('calcium', 1000), gm('iron', 1000), gm('magnesium', 1000), gm('potassium', 1000), gm('zinc', 1000), gm('vitamin-c', 1000), gm('vitamin-d', 1e6), gm('vitamin-b12', 1e6), gm('vitamin-a', 1e6)];
+      f.mi = mi; f.fi = mi[0]; f.na = mi[1];
       f.k = k != null ? Math.round(k) : ''; f.p = p != null ? p : ''; f.c = c != null ? c : ''; f.f = l != null ? l : '';
       var sq = parseNum(prod.serving_quantity); if (sq > 0 && sq <= 500) f.pg = Math.round(sq);
       var pp = p || 0, cc = c || 0, ff = l || 0;
