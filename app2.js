@@ -27,27 +27,34 @@
 
   /* ---------- Menu Plus ---------- */
   V.more = function () {
-    var q = targetsNow(), ph = S.phase, info = E.phaseInfo(S, E.today());
-    var h = '<h1>Plus</h1>';
-    h += '<div class="card"><div class="row between"><b>' + PHASES[ph.type] + '</b><span class="tag gray">Semaine ' + info.week + '</span></div>' +
-      '<div class="grid4 mt"><div class="stat"><b class="num">' + fr(q.t.kcal) + '</b><span>kcal</span></div><div class="stat"><b class="num">' + q.t.p + '</b><span>Prot. g</span></div><div class="stat"><b class="num">' + q.t.c + '</b><span>Gluc. g</span></div><div class="stat"><b class="num">' + q.t.f + '</b><span>Lip. g</span></div></div>' +
-      '<p class="tiny muted mt-s">Dépense estimée : ' + fr(S.targets.tdee) + ' kcal/j (' + esc(S.targets.tdeeSrc) + '). Valeurs d’un jour d’entraînement standard.</p></div>';
+    var q = targetsNow(), ph = S.phase, info = E.phaseInfo(S, E.today()), th = S.settings.theme;
+    var thLab = th === 'light' ? 'Clair' : (th === 'dark' ? 'Sombre' : 'Système');
     var due = E.checkinDue(S, E.today());
-    var items = [
-      ['checkin', '📊', 'Bilan hebdomadaire', due ? 'Prêt — ajustement possible' : 'Résumé de la semaine et ajustements'],
-      ['modes', '🎚️', 'Objectif et jours spéciaux', 'Sèche, mini-coupure, repos, réalimentation, récupération'],
-      ['body', '📏', 'Mesures, photos et pas', 'Tour de taille, bras…, photos de progression, pas'],
-      ['recipes', '🍱', 'Mes repas', (S.recipes || []).length ? (S.recipes.length + ' repas enregistré(s)') : 'Vos repas habituels en un geste'],
-      ['foods', '🥦', 'Mes aliments', Object.keys(S.prefs.fav).length + ' favoris · ' + S.foods.length + ' aliments · préférences'],
-      ['guide', '📖', 'Guide : comment ça marche', 'Les calculs expliqués simplement'],
-      ['profile', '👤', 'Profil et réglages', 'Âge, taille, activité, macros, thème'],
-      ['data', '💾', 'Mes données', 'Exporter, importer, sauvegarder']
-    ];
-    items.forEach(function (it) {
-      h += '<button class="list-btn" data-a="sub" data-s="' + it[0] + '"><span class="ic">' + it[1] + '</span><div class="grow"><b>' + it[2] + '</b><div class="small muted">' + it[3] + '</div></div><span class="go">›</span></button>';
-    });
+    var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">›</span></button>'; };
+    var h = '<div class="pagehd"><h1>Plus</h1></div>';
+    h += '<div class="card idcard"><div class="appic">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
+    h += '<div class="card grp">' +
+      row('🎯', 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
+      row('🥗', 'Infos nutritionnelles', '', 'data-a="openMicro"') +
+      row('🌓', 'Apparence', thLab, 'data-a="cycleTheme"') +
+      '<div class="srow"><span class="si2">🔔</span><span class="grow">Notifications</span><button class="sw' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemindMore" role="switch" aria-checked="' + (S.settings.remind !== false) + '" aria-label="Rappels dans l’application"><i></i></button></div></div>';
+    h += '<div class="card grp">' +
+      row('📊', 'Bilan hebdomadaire', due ? 'Prêt' : '', 'data-a="sub" data-s="checkin"') +
+      row('📏', 'Mesures, photos et pas', '', 'data-a="sub" data-s="body"') +
+      row('🍱', 'Mes repas', (S.recipes || []).length ? String(S.recipes.length) : '', 'data-a="sub" data-s="recipes"') +
+      row('🥦', 'Mes aliments', Object.keys(S.prefs.fav).length + ' ★', 'data-a="sub" data-s="foods"') +
+      row('💾', 'Mes données', 'Export / import', 'data-a="sub" data-s="data"') + '</div>';
+    h += '<div class="card grp">' +
+      row('📖', 'Aide &amp; support', '', 'data-a="sub" data-s="guide"') +
+      row('ℹ️', 'À propos', '', 'data-a="openAbout"') + '</div>';
     h += '<p class="tiny muted center mt">CalTracker · toutes les données restent sur cet appareil</p>';
     return h;
+  };
+  A.cycleTheme = function () { var o = ['auto', 'light', 'dark'], i = o.indexOf(S.settings.theme || 'auto'); S.settings.theme = o[(i + 1) % 3]; commit(); };
+  A.toggleRemindMore = function () { S.settings.remind = S.settings.remind === false; commit(); };
+  A.openAbout = function () { App.openModal({ t: 'about' }); };
+  App.M.about = function () {
+    return '<div class="foodhero"><div class="appic big">' + App.LOGO + '</div><div class="fhn">CalTracker</div><p class="muted small">Suivi nutritionnel pour la musculation.<br>Application web gratuite, open source, 100 % hors ligne.<br>Vos données restent sur cet appareil (stockage local) ; pensez à les exporter dans « Mes données ».</p></div><button class="btn block mt" data-a="closeModal">Fermer</button>';
   };
   A.sub = function (el) { ui.sub = el.dataset.s; ui.f = {}; render(); };
 

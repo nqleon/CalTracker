@@ -1,5 +1,5 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'caltracker-v10';
+const VERSION = 'caltracker-v11';
 const ASSETS = [
   './', './index.html', './style.css', './glass.css', './foods.js', './foods2.js', './micro.js', './body.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
   './manifest.webmanifest'
