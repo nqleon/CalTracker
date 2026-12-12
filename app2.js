@@ -539,7 +539,7 @@
     var p = S.profile, W = E.weightNow(S), f = ui.f;
     if (f.sex == null) f.sex = p.sex;
     var h = back() + '<h1>Profil et réglages</h1><div class="card"><h3>Vous</h3>' +
-      '<div class="mb">' + seg('sex', [['m', 'Homme'], ['f', 'Femme']], f.sex) + '</div>' +
+      '<label class="field"><span>Prénom (affiché sur l’accueil)</span><input id="pn" type="text" maxlength="30" value="' + esc(p.name || '') + '"></label><div class="mb">' + seg('sex', [['m', 'Homme'], ['f', 'Femme']], f.sex) + '</div>' +
       '<div class="grid3"><label class="field"><span>Âge</span><input id="pa" type="text" inputmode="numeric" value="' + p.age + '"></label><label class="field"><span>Taille (cm)</span><input id="ph" type="text" inputmode="numeric" value="' + p.height + '"></label><label class="field"><span>% gras (option)</span><input id="pb" type="text" inputmode="decimal" value="' + (p.bf || '') + '"></label></div>' +
       '<label class="field"><span>Activité hors séances + entraînement</span><select id="pact">' + [[1.375, 'Légère (1 à 3 séances / semaine)'], [1.55, 'Modérée (3 à 5 séances)'], [1.725, 'Élevée (6+ séances ou métier physique)']].map(function (o) { return '<option value="' + o[0] + '"' + (p.activity === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="field"><span>Poids objectif (kg, option)</span><input id="pgw" type="text" inputmode="decimal" value="' + (p.goalWeight || '') + '"></label></div>';
@@ -567,7 +567,7 @@
     prevFseg(el);
   };
   function readProfileInputs() {
-    var ids = ['pa', 'ph', 'pb', 'pact', 'pgw', 'ppg', 'pfg'], o = {};
+    var ids = ['pn', 'pa', 'ph', 'pb', 'pact', 'pgw', 'ppg', 'pfg'], o = {};
     ids.forEach(function (i) { if ($(i)) o[i] = $(i).value; });
     return o;
   }
@@ -578,6 +578,7 @@
     if (!(age >= 14 && age <= 90) || !(h >= 120 && h <= 230)) { toast('Âge ou taille invalide'); return; }
     if (!(pg >= 60 && pg <= 400) || !(fg >= 20 && fg <= 250)) { toast('Protéines ou lipides invalides'); return; }
     var formulaChanged = p.age !== age || p.height !== h || p.sex !== ui.f.sex || p.activity !== parseNum($('pact').value) || (p.bf || null) !== (bf > 0 ? bf : null);
+    p.name = ($('pn') ? $('pn').value : '').trim().slice(0, 30);
     p.age = age; p.height = h; p.sex = ui.f.sex; p.activity = parseNum($('pact').value);
     p.bf = bf > 0 ? bf : null; p.goalWeight = gw > 0 ? gw : null;
     if (p.pG !== Math.round(pg) || p.fG !== Math.round(fg)) p.pWeight = E.weightNow(S);
