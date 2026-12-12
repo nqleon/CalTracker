@@ -1,7 +1,7 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'caltracker-v9';
+const VERSION = 'caltracker-v10';
 const ASSETS = [
-  './', './index.html', './style.css', './foods.js', './foods2.js', './micro.js', './body.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
+  './', './index.html', './style.css', './glass.css', './foods.js', './foods2.js', './micro.js', './body.js', './engine.js', './store.js', './plan.js', './app.js', './app2.js', './scan.js', './zxing.min.js',
   './manifest.webmanifest'
 ];
 const OPTIONAL = ['./icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './icon-32.png'];

@@ -47,6 +47,14 @@
   };
 
   /* ---------- Rendu principal ---------- */
+  ICON.steps = '<svg viewBox="0 0 24 24"><path d="M4 16.5c0-2 1.2-3.2 3.2-3.8l2.3-.7c.9-.3 1.4-1 1.4-2V6.8c0-1.2.8-2.2 2-2.3 1.4-.1 2.5.9 2.6 2.3l.3 4.4c.1 1 .7 1.7 1.6 2l2.1.7c1.2.4 2 1.4 2 2.7V18a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18z"/><path d="M4 18.2h16"/></svg>';
+  ICON.scale = '<svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8.5 9a5 5 0 0 1 7 0M12 9.2l1.6-1.4"/></svg>';
+  ICON.ruler = '<svg viewBox="0 0 24 24"><path d="M3.5 15.5 15.5 3.5l5 5-12 12z"/><path d="M7 12l2 2M10 9l1.6 1.6M13 6l2 2"/></svg>';
+  ICON.bookmark = '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>';
+  ICON.cart = ICON.groc;
+  var SECICON = { fl: '🍎', bo: '🥖', vp: '🥩', cr: '🥛', ep: '🍚', su: '❄️', hn: '🫒', bq: '🥤', pr: '🍽️', co: '💊', au: '🍴' };
+  var secIcon = function (k) { return SECICON[k] || '🍴'; };
+  var DCOL = ['#ff8a4c', '#a08cff', '#ff9d8a', '#4f7dff', '#3ddc97', '#d98a8a', '#f0709a'];
   function applyTheme() {
     var t = S.settings.theme;
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
@@ -156,13 +164,18 @@
   /* ---------- Vue : Aujourd'hui ---------- */
   function ring(k, tk) {
     var R = 54, C = 2 * Math.PI * R, pct = Math.min(1, k / Math.max(1, tk)), over = k > tk * 1.05;
-    return '<div class="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="' + R + '" fill="none" stroke="var(--surface2)" stroke-width="12"/>' +
-      '<circle cx="66" cy="66" r="' + R + '" fill="none" stroke="' + (over ? 'var(--warn)' : 'var(--ok)') + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+    return '<div class="ring"><svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + (over ? '#ffc46b' : '#8bf5c8') + '"/><stop offset="1" stop-color="' + (over ? '#f0702c' : '#27c98e') + '"/></linearGradient></defs>' +
+      '<circle class="trk" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="11"/>' +
+      '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke="url(#rg)" stroke-width="11" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
       '<div class="c"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/></svg><b class="num">' + fr(k) + '</b><span>/ ' + fr(tk) + ' kcal</span></div></div>';
   }
   function helloHtml() {
     var nm = (S.profile.name || '').trim();
     return '<div class="hello"><div>' + (nm ? '<span class="small muted">Bonjour,</span><b class="hn">' + esc(nm) + ' 👋</b>' : '<b class="hn">Bonjour 👋</b>') + '</div><button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button></div>';
+  }
+  function macroCard(label, color, v, t) {
+    var pct = Math.min(100, t ? v / t * 100 : 0);
+    return '<div class="mcard" style="--mc:' + color + '"><div class="ml"><i class="dot"></i>' + label + '</div><div class="mv num"><b>' + fr(v) + '</b><span> / ' + fr(t) + ' g</span></div><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>';
   }
   function macroBar(label, color, v, t) {
     var pct = Math.min(100, t ? v / t * 100 : 0);
@@ -206,15 +219,20 @@
     h += '<div class="card"><div class="row" style="gap:16px">' + ring(tot.k, tg.kcal) + '<div class="grow">' +
       '<div class="small muted">' + (tot.k > tg.kcal ? 'Dépassement' : 'Restant') + '</div><div class="remain num">' + fr(Math.abs(tg.kcal - tot.k)) + '</div><div class="small muted">kcal</div>' +
       '<div class="tiny muted mt-s">Objectif du jour : <b class="num">' + fr(tg.kcal) + '</b> kcal</div></div></div>' +
-      '<div class="mt">' + macroBar('Protéines', 'var(--pc)', tot.p, tg.p) + macroBar('Glucides', 'var(--cc)', tot.c, tg.c) + macroBar('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>' +
-      '<div class="small muted">Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>';
+      '<div class="small muted mt-s">' + (tot.k > tg.kcal ? '' : '') + 'Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>' +
+      '<div class="mcards">' + macroCard('Protéines', 'var(--pc)', tot.p, tg.p) + macroCard('Glucides', 'var(--cc)', tot.c, tg.c) + macroCard('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>';
     // micronutriments + pas
     var md = microDay(d), mtg = microTargets();
     if (md.n) h += '<div class="card"><div class="row between mb"><b>Fibres et sodium</b><button class="btn small soft" data-a="openMicro">Tous les micronutriments</button></div>' + mBar(0, md.t[0], mtg[0]) + mBar(1, md.t[1], mtg[1]) + '</div>';
     var stp = S.steps[d] || 0, sg = S.profile.stepGoal || 8000;
-    h += '<div class="card"><div class="row between"><b>👟 Pas</b><span class="small muted num">' + (stp ? fr(stp) + ' / ' + fr(sg) : 'objectif ' + fr(sg)) + '</span></div>' +
-      (stp ? '<div class="bar mt-s"><i style="width:' + Math.min(100, stp / sg * 100).toFixed(0) + '%;background:var(--accent)"></i></div>' : '') +
-      '<div class="row mt-s"><input id="tst" type="text" inputmode="numeric" placeholder="ex. 7 500" value="' + (stp || '') + '" class="grow"><button class="btn" data-a="saveSteps">Enregistrer</button></div></div>';
+    var tser = E.trendSeries(S.weights), cw = tser.length ? tser[tser.length - 1].t : null, wl0 = null;
+    Object.keys(S.body).sort().forEach(function (x) { if (S.body[x].waist) wl0 = S.body[x].waist; });
+    h += '<div class="card stats"><div class="tiles">' +
+      '<div class="st"><i class="sti" style="--sc:var(--accent)">' + ICON.steps + '</i><b class="num">' + (stp ? fr(stp) : '—') + '</b><span>Pas</span></div>' +
+      '<button class="st" data-a="tab" data-t="weight"><i class="sti" style="--sc:var(--ok)">' + ICON.scale + '</i><b class="num">' + (cw ? fr(cw, 1) + ' kg' : '—') + '</b><span>Poids</span></button>' +
+      '<button class="st" data-a="goalert" data-go="body"><i class="sti" style="--sc:var(--pc)">' + ICON.ruler + '</i><b class="num">' + (wl0 ? fr(wl0, 1) + ' cm' : '—') + '</b><span>Taille</span></button></div>' +
+      (stp ? '<div class="bar mt-s"><i style="width:' + Math.min(100, stp / sg * 100).toFixed(0) + '%;background:var(--accent)"></i></div><div class="tiny muted num mt-s">' + fr(stp) + ' / ' + fr(sg) + ' pas</div>' : '<div class="tiny muted mt-s">Objectif : ' + fr(sg) + ' pas</div>') +
+      '<div class="row mt-s"><input id="tst" type="text" inputmode="numeric" placeholder="Pas du jour, ex. 7 500" value="' + (stp || '') + '" class="grow"><button class="btn" data-a="saveSteps">Enregistrer</button></div></div>';
     // repas
     var known = slotIds(), pd = planDayFor(d);
     var groups = known.slice();
@@ -237,6 +255,7 @@
       h += '</div>';
     });
     // actions
+    h += '<button class="btn primary block mb" data-a="fab">＋ Ajouter un aliment</button>';
     h += '<div class="grid2"><button class="btn" data-a="openResto">🍽️ Repas au restaurant</button><button class="btn" data-a="copyYesterday">Copier la veille</button></div>';
     if (isFuture) h += '<p class="small muted mt">Jour à venir : vous pouvez planifier un repas au restaurant depuis l’onglet Repas.</p>';
     return h;
@@ -260,8 +279,9 @@
       return h;
     }
     var idx = ui.planDay != null ? ui.planDay : (ui.pw === 0 ? E.weekday(t0) : 0);
-    h += '<div class="weekpills">' + plan.days.map(function (d, i) {
-      return '<button class="' + (i === idx ? 'on' : '') + (d.date === t0 ? ' today' : '') + '" data-a="planDay" data-i="' + i + '"><span>' + DAYL[i] + '</span><b>' + E.parse(d.date).getDate() + '</b></button>';
+    h += '<div class="card daylist">' + plan.days.map(function (d, i) {
+      var tt = P.dayPlanTotals(S, d.meals);
+      return '<button class="drow' + (i === idx ? ' on' : '') + (d.date === t0 ? ' today' : '') + '" data-a="planDay" data-i="' + i + '"><i class="dd" style="background:' + DCOL[i % 7] + '"></i><span class="dn">' + esc(dlabel(d.date)) + '</span><span class="dk num">' + fr(tt.k) + ' kcal</span><span class="go">›</span></button>';
     }).join('') + '</div>';
     var day = plan.days[idx], tg = E.dayTarget(S, day.date), tot = P.dayPlanTotals(S, day.meals);
     var rp = day.resto;
@@ -281,7 +301,7 @@
       h += '<div class="row mt-s"><button class="btn small" data-a="swapMeal" data-di="' + idx + '" data-mi="' + mi + '">↻ Changer</button><button class="btn small soft" data-a="logMeal" data-di="' + idx + '" data-mi="' + mi + '">Ajouter au journal</button></div></div>';
     });
     h += '<div class="grid2"><button class="btn" data-a="openRestoPlan" data-date="' + day.date + '">🍽️ Planifier un resto</button><button class="btn" data-a="genPlan">Régénérer la semaine</button></div>';
-    h += '<div class="grid2 mt-s"><button class="btn" data-a="openPlans">💾 Enregistrer / 📂 Mes plans</button><button class="btn" data-a="tab" data-t="groc">🛒 Courses</button></div>';
+    h += '<button class="btn primary block mt-s" data-a="openPlans">' + ICON.bookmark + ' Enregistrer le plan · Mes plans</button><button class="btn block mt-s" data-a="tab" data-t="groc">' + ICON.cart + ' Liste de courses</button>';
     h += '<p class="tiny muted mt">Poids des féculents et viandes : à peser <b>crus</b> sauf mention contraire. Les quantités sont arrondies, d’où de petits écarts avec l’objectif.</p>';
     return h;
   };
@@ -293,6 +313,7 @@
     if (!plan) return h + '<div class="card center"><p>Générez d’abord un plan de repas : la liste de courses en découle automatiquement.</p><button class="btn primary" data-a="tab" data-t="plan">Aller au plan</button></div>';
     var t0 = E.today();
     h += '<div class="seg mb"><button class="' + (ui.grocAll ? 'on' : '') + '" data-a="grocAll" data-v="1">Semaine entière</button><button class="' + (!ui.grocAll ? 'on' : '') + '" data-a="grocAll" data-v="0">Jours restants</button></div>';
+    h += '<!--gp-->';
     var list = P.groceryList(S, plan, ui.grocAll ? null : t0);
     var secs = window.SECTIONS, total = 0, done = 0, any = false;
     secs.forEach(function (sec) {
@@ -300,7 +321,7 @@
       var extras = sec[0] === 'au' ? S.grocery.extra.map(function (x, i) { return { extra: true, i: i, x: x }; }) : [];
       if (!items.length && !extras.length) return;
       any = true;
-      h += '<h2>' + sec[1] + '</h2><div class="card" style="padding:4px 14px">';
+      h += '<h2 class="sech"><span class="si">' + secIcon(sec[0]) + '</span>' + sec[1] + '</h2><div class="card glist">';
       items.forEach(function (it) {
         var key = plan.week + '|' + it.id, on = !!S.grocery.checked[key];
         total++; if (on) done++;
@@ -312,6 +333,7 @@
       });
       h += '</div>';
     });
+    h = h.replace('<!--gp-->', total ? '<div class="card gprog"><div class="row between"><b>' + done + ' / ' + total + ' articles</b><span class="small muted num">' + Math.round(done / total * 100) + ' %</span></div><div class="bar mt-s"><i style="width:' + (done / total * 100).toFixed(0) + '%;background:var(--ok)"></i></div></div>' : '');
     if (!any) h += '<div class="card center muted">Aucun article pour cette période.</div>';
     h += '<div class="card"><div class="row"><input id="gx" type="text" placeholder="Ajouter un article (ex. café)" class="grow"><button class="btn" data-a="addExtra">Ajouter</button></div></div>';
     h += '<div class="grid2"><button class="btn" data-a="checkAll">✓ Tout cocher</button><button class="btn" data-a="uncheckAll">Tout décocher</button></div><button class="btn block mt-s" data-a="shareGroc">Partager / copier</button>';
@@ -333,23 +355,35 @@
     var lo = Math.min.apply(null, vals) - 0.5, hi = Math.max.apply(null, vals) + 0.5;
     var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); };
     var Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
-    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance">';
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ok);stop-opacity:.34"/><stop offset="1" style="stop-color:var(--ok);stop-opacity:0"/></linearGradient></defs>';
     for (var i = 0; i <= 4; i++) {
       var v = lo + (hi - lo) * i / 4, y = Y(v);
       s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/><text x="' + (pl - 5) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>';
     }
     if (gw) s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(gw).toFixed(1) + '" y2="' + Y(gw).toFixed(1) + '" style="stroke:var(--warn)" stroke-dasharray="4 4" stroke-width="1.5"/>';
     pts.forEach(function (p) { s += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.w).toFixed(1) + '" r="2.8" style="fill:var(--muted)" opacity=".55"/>'; });
+    s += '<path fill="url(#wg)" d="M' + X(pts[0].d).toFixed(1) + ',' + (H - pb) + ' L' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' L') + ' L' + X(pts[pts.length - 1].d).toFixed(1) + ',' + (H - pb) + ' Z"/>';
     s += '<polyline fill="none" style="stroke:var(--ok)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' ') + '"/>';
+    var lastP = pts[pts.length - 1];
+    s += '<circle class="endpt" cx="' + X(lastP.d).toFixed(1) + '" cy="' + Y(lastP.t).toFixed(1) + '" r="5.5" style="fill:var(--ok)"/>';
     var mid = pts[Math.floor(pts.length / 2)];
     s += '<text x="' + pl + '" y="' + (H - 6) + '">' + dlabel(pts[0].d).replace('.', '') + '</text><text x="' + X(mid.d).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + dlabel(mid.d).replace('.', '') + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dlabel(pts[pts.length - 1].d).replace('.', '') + '</text></svg>';
     return s;
   }
   App.V.weight = function () {
     var t0 = E.today(), ser = E.trendSeries(S.weights);
-    var h = '<h1>Progression</h1>';
-    h += '<div class="card"><h3>Nouvelle pesée</h3><div class="row wrap"><input id="wd" type="date" value="' + t0 + '" max="' + t0 + '" style="max-width:160px"><input id="wv" type="text" inputmode="decimal" placeholder="80,4" style="max-width:110px"><span class="muted">kg</span><button class="btn primary" data-a="saveWeight">Enregistrer</button></div></div>';
+    var h = '<div class="pagehd"><h1>Progression</h1></div>';
+    var wNew = '<div class="card"><h3>Nouvelle pesée</h3><div class="row wrap"><input id="wd" type="date" value="' + t0 + '" max="' + t0 + '" style="max-width:160px"><input id="wv" type="text" inputmode="decimal" placeholder="80,4" style="max-width:110px"><span class="muted">kg</span><button class="btn primary" data-a="saveWeight">Enregistrer</button></div></div>';
     var cur = ser.length ? ser[ser.length - 1].t : null;
+    var rg = ui.weightRange, tcur = cur, startT = rg ? E.trendAt(ser, E.add(t0, -rg)) : (ser.length ? ser[0].t : null), dlt = (tcur != null && startT != null) ? tcur - startT : null;
+    h += '<div class="seg mb">' + [[30, '30 jours'], [90, '90 jours'], [0, 'Tout']].map(function (r) { return '<button class="' + (rg === r[0] ? 'on' : '') + '" data-a="wRange" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="card chartcard"><div class="row between"><div><div class="small muted">Poids de tendance</div><div class="bigw num">' + (cur != null ? fr(cur, 1) : '—') + '<small> kg</small></div></div>' + (dlt != null && Math.abs(dlt) >= 0.05 ? '<span class="delta ' + (dlt < 0 ? 'dn' : 'up') + '">' + (dlt < 0 ? '↓' : '↑') + ' ' + (dlt > 0 ? '+' : '−') + fr(Math.abs(dlt), 1) + ' kg</span>' : '') + '</div>' + chartSvg(ui.weightRange) +
+      '<div class="legend mt-s"><span><i class="dot" style="background:var(--muted);opacity:.6"></i>Pesée du jour</span><span><i class="dot" style="background:var(--ok)"></i>Tendance (sans l’eau)</span>' + (S.profile.goalWeight ? '<span><i class="dot" style="background:var(--warn)"></i>Objectif</span>' : '') + '</div></div>';
+    var sv = [], si, wl = null;
+    for (si = 0; si < 7; si++) { var sx = S.steps[E.add(t0, -si)]; if (sx) sv.push(sx); }
+    Object.keys(S.body).sort().forEach(function (d) { if (S.body[d].waist) wl = S.body[d].waist; });
+    h += '<div class="grid2 mb"><button class="stat tile" data-a="goalert" data-go="body"><b class="num">' + (sv.length ? fr(sv.reduce(function (x, y) { return x + y; }, 0) / sv.length) : '—') + '</b><span>Pas moyens (7 j)</span></button>' +
+      '<button class="stat tile" data-a="goalert" data-go="body"><b class="num">' + (wl ? fr(wl, 1) + ' cm' : '—') + '</b><span>Tour de taille</span></button></div>';
     if (cur) {
       var tr7 = E.trendAt(ser, E.add(t0, -7)), rt = E.rate(ser, t0, 14), ph = S.phase;
       var tgt = ph.type === 'cut' || ph.type === 'minicut' ? -ph.rate : (ph.type === 'bulk' ? ph.rate : 0);
@@ -359,13 +393,7 @@
         '<div class="stat"><b class="num">' + (rt ? (rt.pctWk >= 0 ? '+' : '') + fr(rt.pctWk, 2) + ' %/sem' : '—') + '</b><span>Rythme réel (14 j)</span></div>' +
         '<div class="stat"><b class="num">' + (tgt >= 0 ? '+' : '') + fr(tgt, 2) + ' %/sem</b><span>Rythme visé</span></div></div>';
     }
-    h += '<div class="card"><div class="row between mb"><b>Tendance</b><div class="seg" style="width:190px"><button class="' + (ui.weightRange === 30 ? 'on' : '') + '" data-a="wRange" data-v="30">30 j</button><button class="' + (ui.weightRange === 90 ? 'on' : '') + '" data-a="wRange" data-v="90">90 j</button><button class="' + (ui.weightRange === 0 ? 'on' : '') + '" data-a="wRange" data-v="0">Tout</button></div></div>' + chartSvg(ui.weightRange) +
-      '<div class="legend mt-s"><span><i class="dot" style="background:var(--muted);opacity:.6"></i>Pesée du jour</span><span><i class="dot" style="background:var(--ok)"></i>Tendance (sans l’eau)</span>' + (S.profile.goalWeight ? '<span><i class="dot" style="background:var(--warn)"></i>Objectif</span>' : '') + '</div></div>';
-    var sv = [], si, wl = null;
-    for (si = 0; si < 7; si++) { var sx = S.steps[E.add(t0, -si)]; if (sx) sv.push(sx); }
-    Object.keys(S.body).sort().forEach(function (d) { if (S.body[d].waist) wl = S.body[d].waist; });
-    h += '<div class="grid2 mb"><button class="stat tile" data-a="goalert" data-go="body"><b class="num">' + (sv.length ? fr(sv.reduce(function (x, y) { return x + y; }, 0) / sv.length) : '—') + '</b><span>Pas moyens (7 j)</span></button>' +
-      '<button class="stat tile" data-a="goalert" data-go="body"><b class="num">' + (wl ? fr(wl, 1) + ' cm' : '—') + '</b><span>Tour de taille</span></button></div>';
+    h += wNew;
     h += '<div class="card flat"><h3>Pourquoi une tendance ?</h3><p class="small muted">Le poids du jour varie de 0,5 à 2 kg avec l’eau, le sel, les glucides (le glycogène retient ~3 g d’eau par gramme) et la digestion. La courbe verte lisse ces variations : c’est elle, et non la pesée brute, qui sert à ajuster vos objectifs.</p></div>';
     var rows = Object.keys(S.weights).sort().reverse().slice(0, 12);
     if (rows.length) {
@@ -404,7 +432,7 @@
     return res.map(function (x) { return x.f; });
   };
   function foodRow(f, act) {
-    return '<div class="foodpick" data-a="' + (act || 'pickFood') + '" data-id="' + f.id + '"><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + foodMeta(f) + '</div></div>' + starBtn(f) + '<span class="muted">›</span></div>';
+    return '<div class="foodpick" data-a="' + (act || 'pickFood') + '" data-id="' + f.id + '"><span class="fi">' + secIcon(f.s) + '</span><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + foodMeta(f) + '</div></div>' + starBtn(f) + '<span class="plus">＋</span></div>';
   }
   App.foodRow = foodRow;
   function recipeTotals(r, mult) {
@@ -435,7 +463,7 @@
       if (!m.cat) {
         return '<div class="small muted mb">Choisissez un rayon ou tapez pour chercher parmi ' + S.foods.length + ' aliments.</div>' + window.SECTIONS.map(function (sec) {
           var n = S.foods.filter(function (f) { return f.s === sec[0] && !excl(f); }).length; if (!n) return '';
-          return '<button class="list-btn" data-a="addCat" data-v="' + sec[0] + '"><div class="grow"><b>' + sec[1] + '</b></div><span class="muted small">' + n + '</span><span class="go">›</span></button>';
+          return '<button class="list-btn" data-a="addCat" data-v="' + sec[0] + '"><span class="fi">' + secIcon(sec[0]) + '</span><div class="grow"><b>' + sec[1] + '</b></div><span class="muted small">' + n + '</span><span class="go">›</span></button>';
         }).join('');
       }
       var nm = (window.SECTIONS.filter(function (x) { return x[0] === m.cat; })[0] || ['', ''])[1];
@@ -451,11 +479,21 @@
   }
   function addSel(m) {
     var f = P.foodById(S, m.sel), g = m.g || f.pg, mm = P.macrosOf(f, g);
-    return '<div class="card"><div class="row between"><b>' + esc(f.n) + '</b><span class="row gap-s"><button class="iconbtn star' + (fav(f) ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fav(f) ? '★' : '☆') + '</button><button class="iconbtn" data-a="exFromAdd" data-id="' + f.id + '" aria-label="Ne plus proposer" title="Ne plus jamais proposer">🚫</button></span></div><div class="tiny muted">' + fr(f.k) + ' kcal /100 g</div>' +
-      '<div class="row mt"><button class="btn" data-a="stepQty" data-d="-10">−10</button><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty" style="text-align:center"><span class="muted">g</span><button class="btn" data-a="stepQty" data-d="10">+10</button></div>' +
-      (f.pc ? '<div class="row mt-s"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
-      '<div class="mt num" id="qprev">' + qtyPrev(mm) + '</div></div>' +
-      '<div class="grid2"><button class="btn" data-a="unpick">Retour</button><button class="btn primary" data-a="addEntry">Ajouter</button></div>';
+    return '<div class="foodhero"><div class="fhtop"><button class="iconbtn" data-a="exFromAdd" data-id="' + f.id + '" aria-label="Ne plus proposer" title="Ne plus jamais proposer">🚫</button><button class="iconbtn star' + (fav(f) ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fav(f) ? '★' : '☆') + '</button></div>' +
+      '<div class="fhe">' + secIcon(f.s) + '</div><div class="fhn">' + esc(f.n) + '</div><div class="muted small num">' + fr(f.k) + ' kcal · 100 g</div></div>' +
+      '<div class="qty"><button class="qb" data-a="stepQty" data-d="-10" aria-label="Moins 10 grammes">−</button><div class="qv"><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty"><span>g</span></div><button class="qb" data-a="stepQty" data-d="10" aria-label="Plus 10 grammes">+</button></div>' +
+      (f.pc ? '<div class="row mt-s" style="justify-content:center"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
+      '<div class="kcalcard"><div class="kk"><i>' + '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/></svg>' + '</i><b class="num" id="qk2">' + fr(mm.k) + '</b><span>kcal</span></div>' +
+      '<div class="km"><div style="--mc:var(--pc)"><i class="dot"></i><span>Protéines</span><b class="num" id="qp2">' + fr(mm.p, 1) + ' g</b></div><div style="--mc:var(--cc)"><i class="dot"></i><span>Glucides</span><b class="num" id="qc2">' + fr(mm.c, 1) + ' g</b></div><div style="--mc:var(--fc)"><i class="dot"></i><span>Lipides</span><b class="num" id="qf2">' + fr(mm.f, 1) + ' g</b></div></div></div>' +
+      '<div class="hidden" id="qprev">' + qtyPrev(mm) + '</div>' +
+      '<button class="btn primary block big" data-a="addEntry">Ajouter au repas</button><button class="btn block mt-s" data-a="unpick">Retour</button>';
+  }
+  function qtyPaint(mm) {
+    var q = $('qprev'); if (q) q.textContent = qtyPrev(mm);
+    var a = $('qk2'); if (a) a.textContent = fr(mm.k);
+    a = $('qp2'); if (a) a.textContent = fr(mm.p, 1) + ' g';
+    a = $('qc2'); if (a) a.textContent = fr(mm.c, 1) + ' g';
+    a = $('qf2'); if (a) a.textContent = fr(mm.f, 1) + ' g';
   }
   function addRecipeSel(m) {
     var r = (S.recipes || []).filter(function (x) { return x.id === m.rsel; })[0]; if (!r) return '';
@@ -469,7 +507,7 @@
     var slot = m.slot, h = '<h2>Ajouter — ' + esc(SL[slot] || '') + '</h2>';
     if (m.sel) return h + addSel(m);
     if (m.rsel) return h + addRecipeSel(m);
-    h += '<div class="seg mb"><button class="' + (m.tab === 'mine' ? 'on' : '') + '" data-a="addTab" data-v="mine">Favoris</button><button class="' + (m.tab === 'all' ? 'on' : '') + '" data-a="addTab" data-v="all">Tous</button><button class="' + (m.tab === 'meals' ? 'on' : '') + '" data-a="addTab" data-v="meals">Repas</button><button class="' + (m.tab === 'quick' ? 'on' : '') + '" data-a="addTab" data-v="quick">Rapide</button></div>';
+    h += '<div class="cats">' + [['mine', '⭐', 'Favoris'], ['all', '🗂️', 'Tous'], ['meals', '🍱', 'Repas'], ['quick', '⚡', 'Rapide']].map(function (c) { return '<button class="cat' + (m.tab === c[0] ? ' on' : '') + '" data-a="addTab" data-v="' + c[0] + '"><span class="ci">' + c[1] + '</span><span class="cl">' + c[2] + '</span></button>'; }).join('') + '</div>';
     if (m.tab === 'quick') {
       h += '<label class="field"><span>Nom (facultatif)</span><input id="qn" type="text" placeholder="ex. Part de gâteau"></label><div class="grid2"><label class="field"><span>Calories (kcal)</span><input id="qk" type="text" inputmode="decimal"></label><label class="field"><span>Protéines (g)</span><input id="qpp" type="text" inputmode="decimal"></label><label class="field"><span>Glucides (g)</span><input id="qc" type="text" inputmode="decimal"></label><label class="field"><span>Lipides (g)</span><input id="qf" type="text" inputmode="decimal"></label></div><p class="tiny muted">Si les calories sont vides, elles sont calculées à partir des macros.</p><button class="btn primary block" data-a="addQuick">Ajouter</button>';
     } else {
@@ -550,11 +588,11 @@
   App.I.qty = function (el) {
     var f = P.foodById(S, ui.modal.sel), g = parseNum($('qg').value) || 0;
     if (f.pc && $('qp')) $('qp').value = r1(g / f.pc);
-    $('qprev').textContent = qtyPrev(P.macrosOf(f, g));
+    qtyPaint(P.macrosOf(f, g));
   };
   App.I.qtyp = function (el) {
     var f = P.foodById(S, ui.modal.sel), n = parseNum(el.value) || 0, g = Math.round(n * f.pc);
-    $('qg').value = g; $('qprev').textContent = qtyPrev(P.macrosOf(f, g));
+    $('qg').value = g; qtyPaint(P.macrosOf(f, g));
   };
   A.addEntry = function () {
     var m = ui.modal, f = P.foodById(S, m.sel), g = parseNum($('qg').value);
