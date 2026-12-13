@@ -346,7 +346,7 @@
       '<div class="card" style="padding:4px 14px">' + rItemsHtml(d) + '</div>' +
       '<button class="btn block mb" data-a="rAdd">+ Ajouter un aliment</button>' +
       '<div class="num small mb" id="rtot"><b>Total :</b> ' + rTotText(d) + '</div>' +
-      (allId ? '<label class="check' + (d.plan ? ' on' : '') + '" data-a="rPlanToggle" style="border:0"><span class="box">✓</span><div class="grow">Utiliser dans le plan de la semaine<div class="tiny muted">Les quantités sont adaptées à vos objectifs du jour.</div></div></label>' : '') +
+      '' +
       '<div class="grid2">' + (m.id ? '<button class="btn danger" data-a="rDelete">Supprimer</button>' : '<button class="btn" data-a="closeModal">Annuler</button>') + '<button class="btn primary" data-a="rSave">Enregistrer</button></div>';
   };
   function syncRecipe() {

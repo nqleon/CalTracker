@@ -15,6 +15,7 @@
       weights: {},
       body: {},
       steps: {},
+      water: {},
       custom: [],
       prefs: { fav: {}, ex: {}, use: {} },
       diet: {},
@@ -25,7 +26,7 @@
       plan: null,
       grocery: { checked: {}, extra: [] },
       history: [],
-      settings: { auto: true, lastExport: null, theme: 'auto', remind: true, bodyEvery: 14 }
+      settings: { auto: true, lastExport: null, theme: 'auto', remind: true, bodyEvery: 14, waterGoal: 2000 }
     };
   }
 
