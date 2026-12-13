@@ -32,7 +32,7 @@
     var due = E.checkinDue(S, E.today());
     var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">›</span></button>'; };
     var h = '<div class="pagehd"><h1>Plus</h1></div>';
-    h += '<div class="card idcard"><div class="appic">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
+    h += '<div class="idcard"><div class="appic big">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
     h += '<div class="card grp">' +
       row('🎯', 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
       row('🥗', 'Infos nutritionnelles', '', 'data-a="openMicro"') +

@@ -292,14 +292,21 @@
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%;background:' + color + '"></i></div></div>';
   }
 
-  function alertsHtml() {
-    var list = E.alerts(S, E.today()).filter(function (a) { return !ui.dismissed[a.id]; }).slice(0, 2);
-    var out = list.map(function (a) {
-      var go = a.go ? '<button class="btn small" data-a="goalert" data-go="' + a.go + '">Voir</button>' : '';
-      return '<div class="banner' + (a.lvl === 'warn' ? ' warn' : '') + '"><div class="grow">' + esc(a.text) + '</div>' + go + '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + a.id + '" aria-label="Fermer">✕</button></div>';
-    }).join('');
-    if (E.checkinDue(S, E.today()) && !S.settings.auto && S.onboarded) out = '<div class="banner"><div class="grow">Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.</div><button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button></div>' + out;
-    return out;
+  var BNI = { body: '📏', checkin: '📊', data: '💾', weight: '⚖️', profile: '👤', phase: '🎯', foods: '🥗' };
+  function bn(ic, text, sub, btn, go, id, warn) {
+    return '<div class="banner bn' + (warn ? ' warn' : '') + '"><i class="bi">' + ic + '</i><div class="grow bt">' + esc(text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+      (go ? '<button class="btn small" data-a="goalert" data-go="' + go + '">' + btn + '</button>' : '') +
+      (id ? '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + id + '" aria-label="Fermer">✕</button>' : '') + '</div>';
+  }
+  /* Un seul bandeau à la fois (le plus important), pour ne pas repousser l'anneau. */
+  function alertsHtml(bodyBanner) {
+    var out = [];
+    if (E.checkinDue(S, E.today()) && !S.settings.auto && S.onboarded) out.push(bn('📊', 'Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.', '', 'Ouvrir', 'checkin', null, false));
+    if (bodyBanner) out.push(bodyBanner);
+    E.alerts(S, E.today()).filter(function (a) { return !ui.dismissed[a.id]; }).forEach(function (a) {
+      out.push(bn(BNI[a.go] || (a.lvl === 'warn' ? '⚠️' : 'ℹ️'), a.text, '', 'Voir', a.go, a.id, a.lvl === 'warn'));
+    });
+    return out.length ? out[0] : '';
   }
 
   App.V.today = function () {
@@ -308,11 +315,12 @@
     var h = helloHtml() + '<div class="datebar"><button class="iconbtn" data-a="prevDay" aria-label="Jour précédent">‹</button>' +
       '<div class="t" data-a="pickDay">' + esc(dlabel(d, true)) + (d === t0 ? '<div class="small muted" style="text-transform:none;font-weight:500">Aujourd’hui</div>' : '<div class="small muted" style="text-transform:none;font-weight:500"><a href="#" data-a="toToday">Revenir à aujourd’hui</a></div>') + '</div>' +
       '<button class="iconbtn" data-a="nextDay" aria-label="Jour suivant">›</button></div>';
-    h += alertsHtml();
+    var bodyB = null;
     if (d === t0 && S.settings.remind !== false) {
       var lm = Object.keys(S.body).sort().pop(), ds = lm ? Math.round((E.num(t0) - E.num(lm))) : 999, ev = S.settings.bodyEvery || 14;
-      if (ds >= ev && S.onboarded && !ui.dismissed.body) h += '<div class="banner"><div class="grow">📏 ' + (lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos mesures') + ' — c’est le bon moment pour mesures et photo de progression.</div><button class="btn small" data-a="goalert" data-go="body">Ouvrir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="body" aria-label="Fermer">✕</button></div>';
+      if (ds >= ev && S.onboarded && !ui.dismissed.body) bodyB = bn('📏', 'Pensez à prendre vos mesures', '', 'Ouvrir', 'body', 'body', false);
     }
+    h += alertsHtml(bodyB);
     // type de jour
     var tags = '<span class="tag' + (tg.type === 'refeed' ? ' warn' : '') + '">' + TYPES[tg.type] + '</span>';
     if (L.resto) tags += ' <span class="tag gray">Restaurant</span>';
@@ -326,9 +334,9 @@
     }
     // anneau + macros
     var rem = tg.kcal - tot.k;
-    h += '<div class="card ringcard">' + ring(tot.k, tg.kcal) +
-      '<div class="remainpill"><b class="num">' + fr(Math.abs(rem)) + '</b> kcal ' + (rem < 0 ? 'en trop' : 'restantes') + '</div>' +
-      '<div class="tiny muted mt-s">Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>' +
+    h += '<div class="ringcard"><div class="rtop">' + ring(tot.k, tg.kcal) +
+      '<div class="remainpill' + (rem < 0 ? ' over' : '') + '"><b class="num">' + fr(Math.abs(rem)) + '</b> <span>kcal ' + (rem < 0 ? 'en trop' : 'restantes') + '</span></div></div>' +
+      '<div class="rrest">Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>' +
       '<div class="mcards">' + macroCard('Protéines', 'var(--pc)', tot.p, tg.p) + macroCard('Glucides', 'var(--cc)', tot.c, tg.c) + macroCard('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>';
     if ((L.e || []).length) h += '<div class="card chartcard"><div class="row between"><b>Calories du jour</b><span class="tiny muted">cumul repas après repas</span></div>' + dayChart(L, tg) + '</div>';
     // micronutriments + pas
@@ -474,6 +482,7 @@
     pts.forEach(function (p) { s += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.w).toFixed(1) + '" r="2.8" style="fill:var(--muted)" opacity=".55"/>'; });
     s += '<path fill="url(#wg)" d="M' + X(pts[0].d).toFixed(1) + ',' + (H - pb) + ' L' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' L') + ' L' + X(pts[pts.length - 1].d).toFixed(1) + ',' + (H - pb) + ' Z"/>';
     s += '<polyline fill="none" style="stroke:var(--ok)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' ') + '"/>';
+    if (pts.length <= 45) pts.forEach(function (p) { s += '<circle class="wpt" cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.t).toFixed(1) + '" r="3.6" style="fill:var(--ok)"/>'; });
     var lastP = pts[pts.length - 1];
     s += '<circle class="endpt" cx="' + X(lastP.d).toFixed(1) + '" cy="' + Y(lastP.t).toFixed(1) + '" r="5.5" style="fill:var(--ok)"/>';
     var mid = pts[Math.floor(pts.length / 2)];
@@ -519,7 +528,7 @@
       var x = pl + j * bw + bw * 0.2, w = bw * 0.6, y = Y(b.v);
       sv += '<rect x="' + x.toFixed(1) + '" y="' + (b.n ? y.toFixed(1) : (H - pb - 2)) + '" width="' + w.toFixed(1) + '" height="' + (b.n ? Math.max(2, H - pb - y).toFixed(1) : 2) + '" rx="4" fill="' + (b.n ? 'url(#pbg)' : 'var(--line)') + '"/><text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(b.l) + '</text>';
     });
-    h += sv + '</svg><div class="tiny muted">Moyenne des jours avec repas notés (' + cur.n + ' jour' + (cur.n > 1 ? 's' : '') + ').</div></div>';
+    h += sv + '</svg><div class="tiny muted">Moyenne des jours avec repas notés (' + cur.n + ' jour' + (cur.n > 1 ? 's' : '') + ').' + (bars.some(function (b) { return !b.n; }) ? ' Barre grise : aucun repas noté.' : '') + '</div></div>';
     // macros : part des calories
     var pk = cur.p * 4, ck = cur.c * 4, fk = cur.f * 9, tt = pk + ck + fk || 1;
     var parts = [['Protéines', 'var(--pc)', pk / tt * 100], ['Glucides', 'var(--cc)', ck / tt * 100], ['Lipides', 'var(--fc)', fk / tt * 100]];
