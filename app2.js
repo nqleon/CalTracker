@@ -439,7 +439,7 @@
     var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); }, Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
     var o = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">';
     for (var i = 0; i <= 3; i++) { var v = lo + (hi - lo) * i / 3, y = Y(v); o += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:var(--line)"/><text x="' + (pl - 5) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>'; }
-    o += '<polyline fill="none" style="stroke:var(--accent)" stroke-width="2.6" stroke-linejoin="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') + '"/>';
+    o += '<polyline class="draw" pathLength="1" fill="none" style="stroke:var(--accent)" stroke-width="2.6" stroke-linejoin="round" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join(' ') + '"/>';
     pts.forEach(function (p) { o += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="3" style="fill:var(--accent)"/>'; });
     return o + '<text x="' + pl + '" y="' + (H - 5) + '">' + dlabel(pts[0].d).replace('.', '') + '</text><text x="' + (W - pr) + '" y="' + (H - 5) + '" text-anchor="end">' + dlabel(pts[pts.length - 1].d).replace('.', '') + '</text></svg>';
   }
