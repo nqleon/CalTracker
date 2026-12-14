@@ -85,7 +85,8 @@
     if (ui.modal && document.querySelector('.sheet')) keepSheet = document.querySelector('.sheet').scrollTop;
     root.innerHTML = html;
     var nv = $('view'), isNew = lastKey !== key;
-    if (nv && lastKey === key) nv.scrollTop = sc;
+    /* Restauration instantanée du défilement : #view est en scroll-behavior: smooth (glass.css), ce qui faisait « remonter en haut puis redescendre » à chaque rendu */
+    if (nv && lastKey === key) { nv.style.scrollBehavior = 'auto'; nv.scrollTop = sc; nv.style.scrollBehavior = ''; }
     if (nv && isNew) nv.classList.add('enter');
     lastKey = key;
     var sh = document.querySelector('.sheet'), mk = ui.modal ? ui.modal.t : null;
