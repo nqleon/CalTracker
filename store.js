@@ -17,7 +17,7 @@
       steps: {},
       water: {},
       custom: [],
-      prefs: { fav: {}, ex: {}, use: {} },
+      prefs: { fav: {}, ex: {}, use: {}, last: {} },
       diet: {},
       recipes: [],
       savedPlans: [],
@@ -86,7 +86,7 @@
     st.v = 2;
     if (!Array.isArray(st.custom)) st.custom = [];
     if (!st.prefs || typeof st.prefs !== 'object') st.prefs = { fav: {}, ex: {}, use: {} };
-    ['fav', 'ex', 'use'].forEach(function (k) { if (!st.prefs[k] || typeof st.prefs[k] !== 'object') st.prefs[k] = {}; });
+    ['fav', 'ex', 'use', 'last'].forEach(function (k) { if (!st.prefs[k] || typeof st.prefs[k] !== 'object') st.prefs[k] = {}; });
     if (!st.body || typeof st.body !== 'object') st.body = {};
     if (!st.steps || typeof st.steps !== 'object') st.steps = {};
     if (!st.diet || typeof st.diet !== 'object') st.diet = {};

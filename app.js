@@ -477,7 +477,7 @@
         (sid !== '_o' ? '<button class="iconbtn cpybtn" data-a="openCopyMeal" data-slot="' + sid + '" aria-label="Copier un repas d’un autre jour">' + ICON.copy + '</button><button class="btn small soft" data-a="openAdd" data-slot="' + sid + '">+ Ajouter</button>' : '') + '</div>';
       es.forEach(function (x) {
         var e = x.e;
-        h += '<div class="entry" data-a="editEntry" data-i="' + x.i + '"><div class="n"><div>' + esc(e.n) + '</div><div class="tiny muted num">' + (e.g ? fr(e.g) + ' g · ' : '') + 'P ' + fr(e.p) + ' · G ' + fr(e.c) + ' · L ' + fr(e.f) + '</div></div><div class="num small"><b>' + fr(e.k) + '</b> kcal</div></div>';
+        h += '<div class="entry" data-a="editEntry" data-i="' + x.i + '"><div class="n"><div>' + esc(e.n) + '</div><div class="tiny muted num">' + (e.g ? (e.u ? esc(window.Portions.label(e.u.c, e.u)) + ' · ' : '') + fr(e.g) + ' g · ' : '') + 'P ' + fr(e.p) + ' · G ' + fr(e.c) + ' · L ' + fr(e.f) + '</div></div><div class="num small"><b>' + fr(e.k) + '</b> kcal</div></div>';
       });
       if (!es.length) h += '<div class="small muted">Rien pour l’instant.</div>';
       if (es.length && sid !== '_o') h += '<div class="row mt-s"><button class="btn small soft" data-a="saveMealFromSlot" data-slot="' + sid + '">💾 Enregistrer comme repas</button></div>';
@@ -673,15 +673,73 @@
     if (favs.length) out += '<div class="small muted mb mt">Favoris</div>' + favs.map(function (f) { return foodRow(f); }).join('');
     return out;
   }
+  /* ---------- Fiche aliment & portions en unités ---------- */
+  function unitsOf(f) { return window.Portions ? window.Portions.of(f) : []; }
+  function cstr(c) { return String(c).replace('.', ','); }
+  function gfmt(g) { return fr(g, g < 10 && g % 1 ? 1 : 0); }
+  /* Quantité de départ : dernière quantité utilisée pour cet aliment, sinon portion par défaut (en unités si elle tombe juste) */
+  function qtyInit(m, f, us) {
+    if (m.g) return;
+    var l = S.prefs.last && S.prefs.last[f.id], k, c;
+    m.u = -1; m.c = null;
+    if (l && l.g > 0) {
+      m.g = l.g;
+      if (l.u) for (k = 0; k < us.length; k++) if (us[k].n === l.u) { m.u = k; m.c = l.c || r1(l.g / us[k].g); }
+    } else {
+      m.g = f.pg;
+      if (us.length && f.pg) { c = f.pg / us[0].g; if (c >= 0.5 && c <= 12 && Math.abs(c * 2 - Math.round(c * 2)) < 0.01) { m.u = 0; m.c = c; } }
+    }
+  }
+  function unitChips(m, us) {
+    if (!us.length) return '';
+    return '<div class="unitchips"><button class="chip' + (m.u < 0 ? ' on' : '') + '" data-a="unitPick" data-u="-1">Grammes</button>' + us.map(function (u, i) {
+      return '<button class="chip' + (m.u === i ? ' on' : '') + '" data-a="unitPick" data-u="' + i + '">' + esc(u.n) + ' <small>· ' + gfmt(u.g) + ' g</small></button>';
+    }).join('') + '</div>';
+  }
+  function donutSvg(f) {
+    var kp = f.p * 4, kc = f.c * 4, kf = f.f * 9, tot = (kp + kc + kf) || 1, off = 0;
+    var parts = [[kp, '--pc'], [kc, '--cc'], [kf, '--fc']].map(function (x) {
+      var pc = x[0] / tot * 100, dash = pc > 3 ? pc - 1.2 : pc, o = off; off += pc;
+      return pc > 0 ? '<circle cx="21" cy="21" r="15.9155" style="stroke:var(' + x[1] + ')" stroke-dasharray="' + dash.toFixed(2) + ' ' + (100 - dash).toFixed(2) + '" stroke-dashoffset="' + (-o).toFixed(2) + '"/>' : '';
+    }).join('');
+    return '<div class="donut"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.9155" style="stroke:var(--glass-line)"/>' + parts + '</svg><div class="ctr"><b class="num">' + fr(f.k) + '</b><span>kcal / 100 g</span></div></div>';
+  }
+  function ficheHtml(m, f, us, g) {
+    var tot = (f.p * 4 + f.c * 4 + f.f * 9) || 1;
+    var leg = [['Protéines', f.p, f.p * 4, '--pc'], ['Glucides', f.c, f.c * 4, '--cc'], ['Lipides', f.f, f.f * 9, '--fc']].map(function (x) {
+      return '<div style="--mc:var(' + x[3] + ')"><i class="dot"></i><span>' + x[0] + '</span><b class="num">' + fr(x[1], 1) + ' g</b><em>' + Math.round(x[2] / tot * 100) + ' %</em></div>';
+    }).join('');
+    var h = '<div class="card fiche"><div class="fh">Fiche aliment <span class="tiny muted">pour 100 g</span></div><div class="fd">' + donutSvg(f) + '<div class="leg">' + leg + '</div></div>';
+    if (us.length) h += '<div class="fp">' + us.map(function (u, i) {
+      return '<button class="prow" data-a="unitPick" data-u="' + i + '" data-one="1"><span>1 ' + esc(u.n) + '</span><span class="tiny muted">' + gfmt(u.g) + ' g</span><b class="num">' + fr(f.k * u.g / 100) + ' kcal</b></button>';
+    }).join('') + '</div>';
+    if (f.mi) {
+      h += '<details class="fmicro"' + (m.mo ? ' open' : '') + '><summary>Micronutriments <span class="tiny muted">pour 100 g · pour <span id="qmg">' + gfmt(g) + '</span> g</span></summary><table>';
+      for (var i = 0; i < 11; i++) h += '<tr><td>' + MLAB[i][1] + ' <span class="tiny muted">(' + MLAB[i][2] + ')</span></td><td class="num">' + mFmt(f.mi[i] || 0, i) + '</td><td class="num"><b id="qm' + i + '">' + mFmt((f.mi[i] || 0) * g / 100, i) + '</b></td></tr>';
+      h += '</table><p class="tiny muted">Moyennes indicatives par aliment (ANSES/CIQUAL).</p></details>';
+    } else h += '<p class="tiny muted mt-s">Micronutriments : données non disponibles pour cet aliment.</p>';
+    return h + '</div>';
+  }
+  function microPaint(f, g) {
+    var a = $('qmg'); if (a) a.textContent = gfmt(g);
+    if (f.mi) for (var i = 0; i < 11; i++) { a = $('qm' + i); if (a) a.textContent = mFmt((f.mi[i] || 0) * g / 100, i); }
+  }
   function addSel(m) {
-    var f = P.foodById(S, m.sel), g = m.g || f.pg, mm = P.macrosOf(f, g);
+    var f = P.foodById(S, m.sel), us = unitsOf(f);
+    qtyInit(m, f, us);
+    var g = m.g, mm = P.macrosOf(f, g), un = m.u >= 0 ? us[m.u] : null, c = un ? (m.c != null ? m.c : r1(g / un.g)) : 0;
+    var qv = un
+      ? '<div class="qv"><input id="qu" type="text" inputmode="decimal" value="' + cstr(c) + '" data-i="qtyu"><span id="qul">' + esc(c > 1 ? un.p : un.n) + '</span></div><input id="qg" type="hidden" value="' + g + '">'
+      : '<div class="qv"><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty"><span>g</span></div>';
     return '<div class="foodhero"><div class="fhtop"><button class="iconbtn" data-a="exFromAdd" data-id="' + f.id + '" aria-label="Ne plus proposer" title="Ne plus jamais proposer">🚫</button><button class="iconbtn star' + (fav(f) ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fav(f) ? '★' : '☆') + '</button></div>' +
       '<div class="fhe">' + secIcon(f.s) + '</div><div class="fhn">' + esc(f.n) + '</div><div class="muted small num">' + fr(f.k) + ' kcal · 100 g</div></div>' +
-      '<div class="qty"><button class="qb" data-a="stepQty" data-d="-10" aria-label="Moins 10 grammes">−</button><div class="qv"><input id="qg" type="text" inputmode="decimal" value="' + g + '" data-i="qty"><span>g</span></div><button class="qb" data-a="stepQty" data-d="10" aria-label="Plus 10 grammes">+</button></div>' +
-      (f.pc ? '<div class="row mt-s" style="justify-content:center"><span class="small muted">ou</span><input id="qp" type="text" inputmode="decimal" value="' + r1(g / f.pc) + '" data-i="qtyp" style="max-width:90px;text-align:center"><span class="small muted">' + esc(f.pn) + '(s) de ' + f.pc + ' g</span></div>' : '') +
+      unitChips(m, us) +
+      '<div class="qty"><button class="qb" data-a="stepQty" data-d="-' + (un ? 1 : 10) + '" aria-label="' + (un ? 'Moins un' : 'Moins 10 grammes') + '">−</button>' + qv + '<button class="qb" data-a="stepQty" data-d="' + (un ? 1 : 10) + '" aria-label="' + (un ? 'Plus un' : 'Plus 10 grammes') + '">+</button></div>' +
+      (un ? '<div class="qgt num" id="qgt">= ' + gfmt(g) + ' g</div>' : '') +
       '<div class="kcalcard"><div class="kk"><i>' + '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"/></svg>' + '</i><b class="num" id="qk2">' + fr(mm.k) + '</b><span>kcal</span></div>' +
       '<div class="km"><div style="--mc:var(--pc)"><i class="dot"></i><span>Protéines</span><b class="num" id="qp2">' + fr(mm.p, 1) + ' g</b></div><div style="--mc:var(--cc)"><i class="dot"></i><span>Glucides</span><b class="num" id="qc2">' + fr(mm.c, 1) + ' g</b></div><div style="--mc:var(--fc)"><i class="dot"></i><span>Lipides</span><b class="num" id="qf2">' + fr(mm.f, 1) + ' g</b></div></div></div>' +
       '<div class="hidden" id="qprev">' + qtyPrev(mm) + '</div>' +
+      ficheHtml(m, f, us, g) +
       '<div class="slotchips">' + JSL.map(function (sid) { return '<button class="chip' + (m.slot === sid ? ' on' : '') + '" data-a="addSlot" data-slot="' + sid + '">' + SLS[sid] + '</button>'; }).join('') + '</div>' +
       '<button class="btn primary block big" data-a="addEntry">Ajouter au repas</button><button class="btn block mt-s" data-a="unpick">Retour</button>';
   }
@@ -691,6 +749,8 @@
     a = $('qp2'); if (a) a.textContent = fr(mm.p, 1) + ' g';
     a = $('qc2'); if (a) a.textContent = fr(mm.c, 1) + ' g';
     a = $('qf2'); if (a) a.textContent = fr(mm.f, 1) + ' g';
+    var m = ui.modal, f = m && m.sel && P.foodById(S, m.sel), g = $('qg') ? (parseNum($('qg').value) || 0) : 0;
+    if (f) { microPaint(f, g); a = $('qgt'); if (a) a.textContent = '= ' + gfmt(g) + ' g'; }
   }
   function addRecipeSel(m) {
     var r = (S.recipes || []).filter(function (x) { return x.id === m.rsel; })[0]; if (!r) return '';
@@ -716,7 +776,7 @@
   App.M.edit = function (m) {
     var e = (logOf(m.date) || { e: [] }).e[m.i]; if (!e) return '';
     return '<h2>' + esc(e.n) + '</h2><div class="num muted mb">' + fr(e.k) + ' kcal · P ' + fr(e.p, 1) + ' · G ' + fr(e.c, 1) + ' · L ' + fr(e.f, 1) + '</div>' +
-      (e.g ? '<label class="field"><span>Quantité (g)</span><input id="eg" type="text" inputmode="decimal" value="' + e.g + '"></label>' : '<p class="small muted">Saisie rapide : supprimez et recréez pour la modifier.</p>') +
+      (e.g ? (e.u ? '<label class="field"><span>Quantité (' + esc(e.u.p) + ')</span><input id="eu" type="text" inputmode="decimal" value="' + cstr(e.u.c) + '" data-i="editu"></label>' : '') + '<label class="field"><span>Quantité (g)</span><input id="eg" type="text" inputmode="decimal" value="' + e.g + '"' + (e.u ? ' data-i="editg"' : '') + '></label>' : '<p class="small muted">Saisie rapide : supprimez et recréez pour la modifier.</p>') +
       '<div class="grid2">' + '<button class="btn danger" data-a="delEntry">Supprimer</button>' + (e.g ? '<button class="btn primary" data-a="saveEntry">Enregistrer</button>' : '<button class="btn" data-a="closeModal">Fermer</button>') + '</div>';
   };
   App.M.day = function (m) {
@@ -841,27 +901,49 @@
   A.openAdd = function (el) { openModal({ t: 'add', slot: el.dataset.slot, date: ui.date, tab: 'mine' }); };
   A.addTab = function (el) { var m = ui.modal; m.tab = el.dataset.v; m.sel = null; m.rsel = null; m.cat = null; render(); };
   A.addCat = function (el) { ui.modal.cat = el.dataset.v || null; render(); };
-  A.pickFood = function (el) { ui.modal.sel = el.dataset.id; ui.modal.g = null; render(); };
+  A.pickFood = function (el) { var m = ui.modal; m.sel = el.dataset.id; m.g = null; m.u = null; m.c = null; m.mo = false; render(); };
   A.unpick = function () { ui.modal.sel = null; ui.modal.rsel = null; render(); };
   A.stepQty = function (el) {
-    var g = Math.max(0, (parseNum($('qg').value) || 0) + (+el.dataset.d));
+    var m = ui.modal, d = +el.dataset.d;
+    if (m.u >= 0 && $('qu')) {
+      var c = Math.max(0.5, (parseNum($('qu').value) || 0) + (d > 0 ? 1 : -1));
+      $('qu').value = cstr(c); App.I.qtyu($('qu')); return;
+    }
+    var g = Math.max(0, (parseNum($('qg').value) || 0) + d);
     $('qg').value = g; App.I.qty($('qg'));
+  };
+  /* Choix de l'unité : grammes ou portion usuelle (œuf, tranche, pot…) ; toucher une ligne de la fiche = 1 unité */
+  A.unitPick = function (el) {
+    var m = ui.modal, f = P.foodById(S, m.sel), us = unitsOf(f), i = +el.dataset.u, gnow = $('qg') ? (parseNum($('qg').value) || 0) : (m.g || f.pg);
+    var det = document.querySelector('.fmicro'); m.mo = !!(det && det.open);
+    if (i < 0 || !us[i]) { m.u = -1; m.c = null; m.g = gnow > 0 ? gnow : f.pg; }
+    else {
+      var c = el.dataset.one ? 1 : Math.max(0.5, Math.round(gnow / us[i].g * 2) / 2);
+      m.u = i; m.c = c; m.g = Math.round(c * us[i].g * 10) / 10;
+    }
+    ui.modalKeep = true; render();
+    if (el.dataset.one) { var sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = 0; }
   };
   App.I.fq = function (el) { var m = ui.modal; m.q = el.value; $('frows').innerHTML = foodRowsHtml(m, el.value); };
   App.I.qty = function (el) {
     var f = P.foodById(S, ui.modal.sel), g = parseNum($('qg').value) || 0;
-    if (f.pc && $('qp')) $('qp').value = r1(g / f.pc);
     qtyPaint(P.macrosOf(f, g));
   };
-  App.I.qtyp = function (el) {
-    var f = P.foodById(S, ui.modal.sel), n = parseNum(el.value) || 0, g = Math.round(n * f.pc);
-    $('qg').value = g; qtyPaint(P.macrosOf(f, g));
+  App.I.qtyu = function (el) {
+    var m = ui.modal, f = P.foodById(S, m.sel), un = unitsOf(f)[m.u]; if (!un) return;
+    var c = parseNum(el.value); if (!(c >= 0)) c = 0;
+    var g = Math.round(c * un.g * 10) / 10; m.c = c; $('qg').value = g;
+    var l = $('qul'); if (l) l.textContent = c > 1 ? un.p : un.n;
+    qtyPaint(P.macrosOf(f, g));
   };
   A.addEntry = function () {
     var m = ui.modal, f = P.foodById(S, m.sel), g = parseNum($('qg').value);
     if (!(g > 0)) { toast('Quantité invalide'); return; }
-    var L = logOf(m.date, true);
-    L.e.push(entryFromFood(f, g, m.slot));
+    var L = logOf(m.date, true), us = unitsOf(f), un = m.u >= 0 ? us[m.u] : null, en = entryFromFood(f, g, m.slot), c = 0;
+    if (un && $('qu')) { c = parseNum($('qu').value); if (c > 0) en.u = { c: c, n: un.n, p: un.p, g: un.g }; }
+    L.e.push(en);
+    if (!S.prefs.last) S.prefs.last = {};
+    S.prefs.last[f.id] = { g: g, u: un && c > 0 ? un.n : null, c: un && c > 0 ? c : null };
     pushRecent(f.id);
     var auto = noteUse(f.id);
     ui.modal = null; commit(); toast('Ajouté : ' + f.n + (auto ? ' — ajouté à vos favoris ★' : ''));
@@ -917,10 +999,19 @@
   };
   A.editEntry = function (el) { openModal({ t: 'edit', date: ui.date, i: +el.dataset.i }); };
   A.delEntry = function () { var m = ui.modal; logOf(m.date).e.splice(m.i, 1); ui.modal = null; commit(); };
+  App.I.editu = function (el) {
+    var m = ui.modal, e = (logOf(m.date) || { e: [] }).e[m.i], c = parseNum(el.value); if (!e || !e.u || !(c >= 0)) return;
+    $('eg').value = Math.round(c * e.u.g * 10) / 10;
+  };
+  App.I.editg = function (el) {
+    var m = ui.modal, e = (logOf(m.date) || { e: [] }).e[m.i], g = parseNum(el.value); if (!e || !e.u || !(g >= 0)) return;
+    $('eu').value = cstr(r1(g / e.u.g));
+  };
   A.saveEntry = function () {
     var m = ui.modal, e = logOf(m.date).e[m.i], g = parseNum($('eg').value);
     if (!(g > 0)) { toast('Quantité invalide'); return; }
-    var r = g / e.g; e.k = Math.round(e.k * r); e.p = r1(e.p * r); e.c = r1(e.c * r); e.f = r1(e.f * r); e.g = Math.round(g);
+    var r = g / e.g, gch = Math.round(g) !== e.g; e.k = Math.round(e.k * r); e.p = r1(e.p * r); e.c = r1(e.c * r); e.f = r1(e.f * r); e.g = Math.round(g);
+    if (e.u && gch) { var uc = r1(g / e.u.g); if (uc > 0) e.u.c = uc; else delete e.u; }
     if (e.m) e.m = e.m.map(function (v) { return Math.round(v * r * 10) / 10; });
     ui.modal = null; commit();
   };

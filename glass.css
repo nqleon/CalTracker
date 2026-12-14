@@ -364,3 +364,36 @@ h2.sech { display: flex; align-items: center; gap: 10px; font-size: 16px; margin
 .card.meal .hd .gi { width: 30px; height: 30px; }
 .ring svg { overflow: visible; }
 .card.meal .hd .gt b { font-size: 15px; }
+
+/* ---------- v16 — fiche aliment & portions en unités ---------- */
+.unitchips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 0 0 12px; }
+.unitchips .chip { padding: 7px 12px; font-size: 13px; }
+.unitchips .chip small { opacity: .72; font-size: 11px; font-weight: 600; }
+.qgt { text-align: center; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.fiche { margin: 0 0 14px; padding: 16px; }
+.fiche .fh { font-weight: 700; font-size: 15px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.fiche .fd { display: flex; align-items: center; gap: 18px; }
+.fiche .donut { position: relative; width: 104px; height: 104px; flex: none; }
+.fiche .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.fiche .donut circle { fill: none; stroke-width: 5.2; }
+.fiche .donut .ctr { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.fiche .donut .ctr b { font-size: 22px; font-weight: 750; letter-spacing: -.03em; }
+.fiche .donut .ctr span { font-size: 10px; color: var(--muted); }
+.fiche .leg { flex: 1; min-width: 0; display: grid; gap: 9px; }
+.fiche .leg > div { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.fiche .leg .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 8px var(--mc); flex: none; }
+.fiche .leg span { flex: 1; min-width: 0; color: var(--muted); }
+.fiche .leg em { font-style: normal; color: var(--muted); font-size: 12px; min-width: 34px; text-align: right; }
+.fiche .fp { margin-top: 12px; }
+.prow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 2px; background: transparent; border: 0; border-top: 1px solid var(--glass-line); color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.prow span:first-child { flex: 1; }
+.fmicro { margin-top: 6px; border-top: 1px solid var(--glass-line); }
+.fmicro summary { cursor: pointer; list-style: none; padding: 11px 2px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fmicro summary::-webkit-details-marker { display: none; }
+.fmicro summary::before { content: '›'; display: inline-block; margin-right: 6px; transition: transform .25s ease; color: var(--muted); }
+.fmicro[open] summary::before { transform: rotate(90deg); }
+.fmicro summary > span { margin-left: auto; }
+.fmicro table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fmicro td { padding: 6px 0; border-top: 1px solid var(--glass-line); }
+.fmicro td:nth-child(2), .fmicro td:nth-child(3) { text-align: right; width: 22%; }
+.fmicro td:nth-child(2) { color: var(--muted); }
