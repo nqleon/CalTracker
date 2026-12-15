@@ -6,7 +6,7 @@
   var PHASES = App.PHASES;
 
   function back() { return '<button class="back" data-a="back">‹ Retour</button>'; }
-  A.back = function () { ui.sub = null; render(); };
+  A.back = function () { if (ui.sub === 'social' && ui.socFrom) { ui.tab = ui.socFrom; } ui.socFrom = null; ui.sub = null; render(); };
   function targetsNow() {
     var W = E.weightNow(S), t = E.dayTarget(S, E.today(), true);
     return { W: W, t: t };
@@ -60,7 +60,7 @@
   App.M.about = function () {
     return '<div class="foodhero"><div class="appic big">' + App.LOGO + '</div><div class="fhn">CalTracker</div><p class="muted small">Suivi nutritionnel pour la musculation.<br>Application web gratuite, open source, 100 % hors ligne.<br>Vos données restent sur cet appareil (stockage local) ; pensez à les exporter dans « Mes données ».</p></div><button class="btn block mt" data-a="closeModal">Fermer</button>';
   };
-  A.sub = function (el) { ui.sub = el.dataset.s; ui.f = {}; render(); };
+  A.sub = function (el) { ui.sub = el.dataset.s; ui.socFrom = null; ui.f = {}; render(); };
 
   /* ---------- Bilan hebdomadaire ---------- */
   V.checkin = function () {

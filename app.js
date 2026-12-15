@@ -57,6 +57,7 @@
   ICON.bookmark = '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>';
   ICON.cart = ICON.groc; App.ICON = ICON;
   ICON.cal = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>';
+  ICON.people = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.2 2.7-5 5.500-5s5.100 1.800 5.500 5"/><circle cx="17" cy="9.500" r="2.500"/><path d="M16.500 14.200c2.400-.3 4.300 1.100 4.700 4"/></svg>';
   ICON.chev = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
   var LOGO = App.LOGO = '<svg viewBox="0 0 64 64" class="logo"><defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9aa3bd"/></linearGradient></defs><path fill="url(#lg1)" d="M41.6 33.4c0-5.3 4.3-7.8 4.5-7.9-2.5-3.6-6.3-4.1-7.7-4.1-3.3-.3-6.4 1.9-8 1.9-1.7 0-4.2-1.9-6.9-1.8-3.5.1-6.8 2.1-8.6 5.2-3.7 6.4-.9 15.8 2.6 21 1.8 2.5 3.800 5.300 6.600 5.200 2.600-.1 3.600-1.700 6.800-1.700 3.100 0 4.100 1.700 6.800 1.600 2.800 0 4.600-2.500 6.300-5.100 2-2.900 2.800-5.700 2.800-5.800-.1 0-5.200-2-5.200-7.700zM36.500 17.800c1.400-1.700 2.400-4.100 2.100-6.500-2 .1-4.600 1.400-6 3.100-1.300 1.500-2.500 4-2.200 6.300 2.300.2 4.700-1.200 6.100-2.900z"/><g fill="#8a93b0" opacity=".9"><rect x="31" y="38" width="5" height="9" rx="1.800"/><rect x="38" y="33" width="5" height="14" rx="1.800"/><rect x="45" y="28" width="5" height="19" rx="1.800"/></g></svg>';
   var SECICON = { fl: '🍎', bo: '🥖', vp: '🥩', cr: '🥛', ep: '🍚', su: '❄️', hn: '🫒', bq: '🥤', pr: '🍽️', co: '💊', au: '🍴' };
@@ -366,7 +367,7 @@
   function helloHtml() {
     var nm = (S.profile.name || '').trim(), isT = ui.date === E.today();
     return '<div class="hello"><div><h1 class="ttl">' + (isT ? 'Aujourd’hui' : esc(dlabel(ui.date))) + '</h1>' + (nm ? '<span class="small muted">Bonjour ' + esc(nm) + '</span>' : '') + '</div>' +
-      '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button><button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button></div></div>';
+      '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button>' + (App.Soc && App.Soc.enabled ? '<button class="iconbtn friendsbtn" data-a="openFriends" aria-label="Amis et photos">' + ICON.people + '</button>' : '<button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button>') + '</div></div>';
   }
   /* Cumul des calories repas après repas (données réelles du journal) */
   function dayChart(L, tg) {
@@ -874,6 +875,7 @@
     inp.addEventListener('blur', function () { setTimeout(function () { inp.remove(); }, 300); });
     try { if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (e) { inp.focus(); inp.click(); }
   };
+  A.openFriends = function () { ui.tab = 'more'; ui.sub = 'social'; ui.socFrom = 'today'; ui.f = {}; render(); };
   A.tab = function (el) { ui.tab = el.dataset.t; ui.sub = null; render(); };
   A.prevDay = function () { ui.date = E.add(ui.date, -1); render(); };
   A.nextDay = function () { ui.date = E.add(ui.date, 1); render(); };

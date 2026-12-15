@@ -317,4 +317,6 @@
   };
   /* Photos : redonne une URL fraîche quand l'application revient au premier plan */
   document.addEventListener('visibilitychange', function () { if (!document.hidden && onSocial() && Soc.session && Soc.st === 'ready' && !Soc.loading) { reload().then(refresh); } });
+  /* social.js se charge après le premier rendu : on redessine pour faire apparaître l'icône Amis de l'accueil */
+  if (Soc.enabled) setTimeout(function () { if (App.render && !ui.modal) App.render(); }, 0);
 })();
