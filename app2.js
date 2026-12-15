@@ -60,7 +60,7 @@
   App.M.about = function () {
     return '<div class="foodhero"><div class="appic big">' + App.LOGO + '</div><div class="fhn">CalTracker</div><p class="muted small">Suivi nutritionnel pour la musculation.<br>Application web gratuite, open source, 100 % hors ligne.<br>Vos données restent sur cet appareil (stockage local) ; pensez à les exporter dans « Mes données ».</p></div><button class="btn block mt" data-a="closeModal">Fermer</button>';
   };
-  A.sub = function (el) { ui.sub = el.dataset.s; ui.socFrom = null; ui.f = {}; render(); };
+  A.sub = function (el) { ui.sub = el.dataset.s; ui.socFrom = null; ui.f = {}; if (ui.sub === 'social' && App.Soc) App.Soc.enter(); render(); };
 
   /* ---------- Bilan hebdomadaire ---------- */
   V.checkin = function () {

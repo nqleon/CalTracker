@@ -247,6 +247,7 @@
     s: '<svg viewBox="0 0 64 64"><defs><radialGradient id="ig-ap" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ff8c8c"/><stop offset=".55" stop-color="#ee3f4a"/><stop offset="1" stop-color="#bf1f33"/></radialGradient></defs><ellipse cx="32" cy="58" rx="17" ry="3" fill="rgba(0,0,0,.28)"/><path d="M32 20C26 15 11 17 11 34c0 13 8 24 16 24 2 0 3.500-1 5-1s3 1 5 1c8 0 16-11 16-24 0-17-15-19-21-14z" fill="url(#ig-ap)"/><path d="M32 20c0-6 2-10 6-12.500" fill="none" stroke="#7a4a22" stroke-width="3.200" stroke-linecap="round"/><path d="M36 13.500c4-5.500 11-6 14-3.500-2 5.500-9 8-14 3.500z" fill="#43c463"/><path d="M17 30c1-5 4-8 8-9" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="2.600" stroke-linecap="round"/></svg>',
     w: '<svg viewBox="0 0 64 64"><defs><linearGradient id="ig-gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6d8ff"/><stop offset="1" stop-color="#2f7dff"/></linearGradient></defs><ellipse cx="32" cy="58" rx="17" ry="3" fill="rgba(0,0,0,.28)"/><path d="M15 9h34l-3.600 44a5.400 5.400 0 0 1-5.400 5H24a5.400 5.400 0 0 1-5.400-5z" fill="rgba(190,225,255,.16)" stroke="rgba(205,230,255,.8)" stroke-width="2.200" stroke-linejoin="round"/><path d="M17.700 26c4.500-2.800 8-2.800 12.500 0s8 2.800 16.200 0l-2 26.500a3.600 3.600 0 0 1-3.600 3.300H23.300a3.600 3.600 0 0 1-3.600-3.300z" fill="url(#ig-gw)" opacity=".95"/><path d="M22 14l1.800 34" stroke="rgba(255,255,255,.45)" stroke-width="2.400" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="9.500" rx="17" ry="2.400" fill="rgba(225,242,255,.4)"/></svg>'
   };
+  App.ILL = ILL;
   var JSL = ['b', 'm', 'd', 's'];
   var SLS = { b: 'Petit-déj.', m: 'Déjeuner', d: 'Dîner', s: 'Collation' };
   var grpOf = function (e) { return JSL.indexOf(e.s) >= 0 ? e.s : (e.s === 's2' ? 's' : '_o'); };
@@ -367,7 +368,7 @@
   function helloHtml() {
     var nm = (S.profile.name || '').trim(), isT = ui.date === E.today();
     return '<div class="hello"><div><h1 class="ttl">' + (isT ? 'Aujourd’hui' : esc(dlabel(ui.date))) + '</h1>' + (nm ? '<span class="small muted">Bonjour ' + esc(nm) + '</span>' : '') + '</div>' +
-      '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button>' + (App.Soc && App.Soc.enabled ? '<button class="iconbtn friendsbtn" data-a="openFriends" aria-label="Amis et photos">' + ICON.people + '</button>' : '<button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button>') + '</div></div>';
+      '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button>' + (App.Soc && App.Soc.enabled ? '<button class="iconbtn friendsbtn" data-a="openFriends" aria-label="Amis et photos">' + ICON.people + (App.Soc.badge() ? '<i class="bdg">' + (App.Soc.badge() > 9 ? '9+' : App.Soc.badge()) + '</i>' : '') + '</button>' : '<button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button>') + '</div></div>';
   }
   /* Cumul des calories repas après repas (données réelles du journal) */
   function dayChart(L, tg) {
@@ -875,7 +876,7 @@
     inp.addEventListener('blur', function () { setTimeout(function () { inp.remove(); }, 300); });
     try { if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (e) { inp.focus(); inp.click(); }
   };
-  A.openFriends = function () { ui.tab = 'more'; ui.sub = 'social'; ui.socFrom = 'today'; ui.f = {}; render(); };
+  A.openFriends = function () { ui.tab = 'more'; ui.sub = 'social'; ui.socFrom = 'today'; ui.f = {}; if (App.Soc) App.Soc.enter(); render(); };
   A.tab = function (el) { ui.tab = el.dataset.t; ui.sub = null; render(); };
   A.prevDay = function () { ui.date = E.add(ui.date, -1); render(); };
   A.nextDay = function () { ui.date = E.add(ui.date, 1); render(); };

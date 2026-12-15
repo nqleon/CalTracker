@@ -14,6 +14,7 @@
   var SLL = { b: 'Petit-déjeuner', m: 'Déjeuner', d: 'Dîner', s: 'Collation' };
 
   /* ---------- Utilitaires ---------- */
+  function nf(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
   function q(b) { return Promise.resolve(b).then(function (r) { if (r && r.error) throw r.error; return r ? r.data : null; }); }
   function errText(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
@@ -31,7 +32,49 @@
   }
   function say(t, s) { Soc.msg = s ? { t: t, s: s } : null; }
   function onSocial() { return ui.tab === 'more' && ui.sub === 'social'; }
-  function refresh() { if (onSocial() || (ui.modal && ui.modal.t === 'post')) { ui.modalKeep = true; App.render(); } }
+  function socModal() { return !!(ui.modal && /^(post|friends|socacct|sphoto|postact)$/.test(ui.modal.t)); }
+  function refresh() { if (onSocial() || socModal()) { ui.modalKeep = true; App.render(); } }
+  /* Après un chargement en arrière-plan : on ne redessine l'accueil que si la pastille change */
+  function afterLoad() {
+    if (onSocial() || socModal()) return refresh();
+    var n = Soc.badge();
+    if (n !== Soc._bd) { Soc._bd = n; if (!ui.modal && (ui.tab === 'today' || ui.tab === 'more') && !ui.sub) App.render(); }
+  }
+  function getSeen() { try { return +localStorage.getItem('ct_social_seen') || 0; } catch (e) { return 0; } }
+  function setSeen(t) { try { localStorage.setItem('ct_social_seen', String(t)); } catch (e) {} }
+  Soc.enter = function () { Soc.seenPrev = getSeen(); Soc.pendingMark = true; Soc.filter = null; if (Soc.st === 'error') { Soc.st = 'idle'; Soc.msg = null; } };
+  /* Pastille de l'icône Amis : demandes reçues + nouvelles photos d'amis depuis la dernière visite */
+  Soc.badge = function () {
+    if (!Soc.enabled || !Soc.profile) return 0;
+    var seen = getSeen(), me = Soc.profile.id;
+    return Soc.friends.filter(function (f) { return f.kind === 'in'; }).length +
+      Soc.feed.filter(function (p) { return p.user_id !== me && Date.parse(p.created_at) > seen; }).length;
+  };
+  function when(iso) {
+    var d = new Date(iso), n = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    if (d.toDateString() === n.toDateString()) return hm;
+    var y = new Date(n.getTime() - 864e5);
+    if (d.toDateString() === y.toDateString()) return 'Hier ' + hm;
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' + hm;
+  }
+  function dayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /* kcal déjà notées aujourd'hui pour un repas (pour les afficher sur la photo, si l'utilisateur le veut) */
+  function slotKcal(slot) {
+    if (!slot || !App.S || !App.S.log) return 0;
+    var L = App.S.log[dayKey(new Date())], t = 0;
+    ((L && L.e) || []).forEach(function (e) { var g = e.s === 's2' ? 's' : e.s; if (g === slot) t += e.k || 0; });
+    return Math.round(t);
+  }
+  var IC = {
+    cam: '<svg viewBox="0 0 24 24"><path d="M4 8.500A2.500 2.500 0 0 1 6.500 6h1.600l1.200-1.700h5.400L16 6h1.500A2.500 2.500 0 0 1 20 8.500v8A2.500 2.500 0 0 1 17.500 19h-11A2.500 2.500 0 0 1 4 16.500z"/><circle cx="12" cy="12.500" r="3.300"/></svg>',
+    add: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8.500" r="3.300"/><path d="M3.800 19c.5-3.300 2.800-5 6.200-5s5.700 1.700 6.200 5M19 8v6M16 11h6"/></svg>',
+    send: '<svg viewBox="0 0 24 24"><path d="M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
+  };
+  var RK = [['heart', 'rh', '❤️'], ['muscle', 'rm', '💪'], ['fire', 'rf', '🔥']];
   function rel(iso) {
     var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 60) return 'à l’instant'; if (s < 3600) return 'il y a ' + Math.floor(s / 60) + ' min';
@@ -63,13 +106,19 @@
     }).then(function (r) {
       Soc.session = r && r.data ? r.data.session : null; Soc.st = 'ready';
       return Soc.session ? loadAll() : null;
-    }).catch(function (e) { Soc.st = 'error'; say('err', errText(e)); }).then(refresh);
+    }).catch(function (e) { Soc.st = 'error'; say('err', errText(e)); }).then(afterLoad);
+  }
+  /* Au démarrage : si une session existe, on récupère discrètement les nouveautés pour la pastille de l'accueil */
+  function peek() {
+    var has = false; try { has = !!localStorage.getItem('ct-social-auth'); } catch (e) {}
+    if (!Soc.enabled || Soc.st !== 'idle' || !has || navigator.onLine === false) return;
+    init();
   }
   function reset() { Soc.session = null; Soc.profile = undefined; Soc.friends = []; Soc.feed = []; Soc.urls = {}; Soc.lastLoad = 0; Soc._cleaned = false; }
   function ensure() {
     if (!Soc.enabled) return;
     if (Soc.st === 'idle') init();
-    else if (Soc.st === 'ready' && Soc.session && !Soc.loading && !Soc.busy && Date.now() - Soc.lastLoad > 60000) loadAll().then(refresh);
+    else if (Soc.st === 'ready' && Soc.session && !Soc.loading && !Soc.busy && Date.now() - Soc.lastLoad > 60000) loadAll().then(afterLoad);
   }
 
   /* ---------- Données ---------- */
@@ -114,7 +163,7 @@
   function reload() { Soc.lastLoad = 0; return loadAll(); }
 
   /* ---------- Vues ---------- */
-  function avatar(h) { return '<span class="av">' + esc((h || '?').charAt(0).toUpperCase()) + '</span>'; }
+  function avatar(h, big) { return '<span class="av' + (big ? ' big' : '') + '">' + esc((h || '?').charAt(0).toUpperCase()) + '</span>'; }
   function msgHtml() { return Soc.msg ? '<div class="socmsg ' + Soc.msg.t + '" role="alert">' + esc(Soc.msg.s) + '</div>' : ''; }
   function authHtml() {
     var f = Soc.form, su = Soc.mode === 'signup', b = Soc.busy === 'auth';
@@ -133,35 +182,52 @@
       '<button class="btn primary block big" type="submit"' + (b ? ' disabled' : '') + '>' + (b ? 'Un instant…' : 'Valider') + '</button></form>' +
       '<button class="btn block mt-s" type="button" data-a="socLogout">Se déconnecter</button></div>';
   }
+  function reactHtml(p) {
+    var mine = p.mine || [];
+    return '<div class="react">' + RK.map(function (r) {
+      var n = p[r[1]] || 0;
+      return '<button class="rp' + (mine.indexOf(r[0]) >= 0 ? ' on' : '') + '" data-a="react" data-id="' + esc(p.id) + '" data-k="' + r[0] + '" aria-label="Réaction ' + r[2] + '"><span>' + r[2] + '</span>' + (n ? '<b class="num">' + n + '</b>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
   function postHtml(p) {
-    var own = Soc.profile && p.user_id === Soc.profile.id, u = Soc.urls[p.path];
-    return '<div class="card post"><div class="ph">' + avatar(p.handle) + '<div class="grow"><b>@' + esc(p.handle) + '</b><div class="tiny muted">' + (p.slot ? esc(SLL[p.slot]) + ' · ' : '') + esc(rel(p.created_at)) + '</div></div>' +
-      (own ? '<button class="iconbtn" data-a="delPost" data-id="' + esc(p.id) + '" aria-label="Supprimer cette photo">🗑</button>' : '') + '</div>' +
-      (u ? '<img class="pimg" loading="lazy" alt="Photo de repas de @' + esc(p.handle) + '" src="' + esc(u.u) + '">' : '<div class="pimg pskel"></div>') +
-      (p.caption ? '<p class="pcap">' + esc(p.caption) + '</p>' : '') + '</div>';
+    var own = Soc.profile && p.user_id === Soc.profile.id, u = Soc.urls[p.path], title = (p.caption || '').trim() || (p.slot ? SLL[p.slot] : 'Repas');
+    return '<div class="card post"><div class="ph">' + avatar(p.handle) + '<div class="grow"><b>@' + esc(p.handle) + '</b><div class="tiny muted">' + (p.slot ? esc(SLL[p.slot]) + ' • ' : '') + esc(when(p.created_at)) + '</div></div>' +
+      (own ? '<button class="iconbtn sm" data-a="postMenu" data-id="' + esc(p.id) + '" aria-label="Options">' + IC.dots + '</button>' : '') + '</div>' +
+      '<div class="pbody"><button class="pthumb" data-a="socPhoto" data-id="' + esc(p.id) + '" aria-label="Agrandir la photo">' +
+      (u ? '<img loading="lazy" alt="Photo de repas de @' + esc(p.handle) + '" src="' + esc(u.u) + '">' : '<span class="pskel"></span>') + '</button>' +
+      '<div class="pinfo"><div class="pt">' + esc(title) + '</div>' + (p.kcal ? '<div class="pk num">' + nf(p.kcal) + ' kcal</div>' : '') + '</div></div>' + reactHtml(p) + '</div>';
+  }
+  function storiesHtml(fr_, sp) {
+    var me = Soc.profile.id;
+    var list = fr_.map(function (f) {
+      var fresh = Soc.feed.some(function (p) { return p.user_id === f.user_id && Date.parse(p.created_at) > sp; });
+      return { f: f, fresh: fresh };
+    }).sort(function (a, b) { return (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0); });
+    return '<div class="stories"><button class="st" data-a="socFriends"><span class="sc add">' + IC.plus + '</span><span class="sn">Ajouter</span></button>' +
+      list.map(function (x) {
+        return '<button class="st' + (Soc.filter === x.f.user_id ? ' sel' : '') + '" data-a="socFilter" data-id="' + esc(x.f.user_id) + '" aria-label="Photos de @' + esc(x.f.handle) + '"><span class="sc' + (x.fresh ? ' new' : '') + '">' + avatar(x.f.handle, true) + '</span><span class="sn">@' + esc(x.f.handle) + '</span></button>';
+      }).join('') + '</div>';
   }
   function mainHtml() {
-    var me = Soc.profile, h = '', reqs = Soc.friends.filter(function (f) { return f.kind === 'in'; }),
-      fr = Soc.friends.filter(function (f) { return f.kind === 'friend'; }), out = Soc.friends.filter(function (f) { return f.kind === 'out'; });
-    h += '<div class="card socme">' + avatar(me.handle) + '<div class="grow"><b>@' + esc(me.handle) + '</b><div class="tiny muted">' + fr.length + ' ami' + (fr.length > 1 ? 's' : '') + '</div></div><button class="iconbtn" data-a="socRefresh" aria-label="Actualiser"' + (Soc.loading ? ' disabled' : '') + '>↻</button></div>';
-    h += msgHtml();
-    h += '<button class="btn primary block big" data-a="openPost">📸 Poster un repas</button>';
-    if (reqs.length) h += '<div class="card mt"><div class="fh">Demandes d’amis</div>' + reqs.map(function (r) {
-      return '<div class="frow">' + avatar(r.handle) + '<span class="grow"><b>@' + esc(r.handle) + '</b></span><button class="btn small primary" data-a="socAccept" data-id="' + r.id + '">Accepter</button><button class="iconbtn" data-a="socDecline" data-id="' + r.id + '" aria-label="Refuser">✕</button></div>';
+    var me = Soc.profile, h = '', sp = Soc.seenPrev != null ? Soc.seenPrev : getSeen();
+    if (Soc.pendingMark && !Soc.loading) { Soc.pendingMark = false; setSeen(Date.now()); Soc._bd = 0; }
+    var reqs = Soc.friends.filter(function (f) { return f.kind === 'in'; }), fr_ = Soc.friends.filter(function (f) { return f.kind === 'friend'; });
+    h += '<div class="socrow"><button class="socme" data-a="openAcct">' + avatar(me.handle, true) + '<span class="grow"><b>@' + esc(me.handle) + '</b><span class="tiny muted">Voir mon profil ›</span></span></button><button class="iconbtn sm" data-a="socRefresh" aria-label="Actualiser"' + (Soc.loading ? ' disabled' : '') + '>↻</button></div>';
+    h += msgHtml() + storiesHtml(fr_, sp);
+    if (reqs.length) h += '<div class="reqs"><div class="socfeedhd"><b>Demandes d’amis</b></div>' + reqs.map(function (r) {
+      return '<div class="card frow">' + avatar(r.handle) + '<span class="grow"><b>@' + esc(r.handle) + '</b></span><button class="btn small primary" data-a="socAccept" data-id="' + r.id + '">Accepter</button><button class="btn small" data-a="socDecline" data-id="' + r.id + '">Refuser</button></div>';
     }).join('') + '</div>';
-    h += '<div class="socfeedhd"><b>Fil d’actualité</b><span class="tiny muted">30 derniers jours</span></div>';
-    if (Soc.feed.length) h += Soc.feed.map(postHtml).join('');
-    else h += '<div class="card center muted small">' + (Soc.loading ? 'Chargement…' : 'Aucune photo pour l’instant. Postez votre premier repas ou ajoutez des amis !') + '</div>';
-    h += '<div class="card mt"><div class="fh">Mes amis</div><form data-soc="friend" class="frow add"><input type="text" id="sf" autocapitalize="none" autocorrect="off" placeholder="@pseudo de votre ami" maxlength="21" value="' + esc(Soc.form.friend || '') + '" data-i="sform" data-n="friend"><button class="btn primary small" type="submit"' + (Soc.busy === 'friend' ? ' disabled' : '') + '>Ajouter</button></form>' +
-      fr.map(function (f) { return '<div class="frow">' + avatar(f.handle) + '<span class="grow">@' + esc(f.handle) + '</span><button class="iconbtn" data-a="socRemove" data-id="' + f.id + '" data-h="' + esc(f.handle) + '" aria-label="Retirer @' + esc(f.handle) + '">✕</button></div>'; }).join('') +
-      out.map(function (f) { return '<div class="frow muted">' + avatar(f.handle) + '<span class="grow">@' + esc(f.handle) + ' <span class="tiny">· demande envoyée</span></span><button class="iconbtn" data-a="socRemove" data-id="' + f.id + '" data-h="' + esc(f.handle) + '" aria-label="Annuler la demande">✕</button></div>'; }).join('') +
-      (!fr.length && !out.length ? '<p class="tiny muted mt-s">Aucun ami pour l’instant. Demandez à vos amis leur @pseudo.</p>' : '') + '</div>';
-    h += '<div class="center mt"><button class="btn small" data-a="socLogout">Se déconnecter</button> <button class="btn small danger" data-a="socDelAcc">Supprimer mon compte</button></div>';
+    var feed = Soc.filter ? Soc.feed.filter(function (p) { return p.user_id === Soc.filter; }) : Soc.feed;
+    if (Soc.filter) { var ff = fr_.filter(function (f) { return f.user_id === Soc.filter; })[0]; h += '<div class="socfeedhd"><b>@' + esc(ff ? ff.handle : '') + '</b><button class="btn small" data-a="socFilter" data-id="' + esc(Soc.filter) + '">Tout afficher</button></div>'; }
+    if (feed.length) h += feed.map(postHtml).join('') + '<p class="tiny muted center">Les photos disparaissent après 30 jours.</p>';
+    else h += '<div class="card center muted small">' + (Soc.loading ? 'Chargement…' : (Soc.filter ? 'Aucune photo récente de cet ami.' : 'Aucune photo pour l’instant. Postez votre premier repas ou ajoutez des amis !')) + '</div>';
+    h += '<div class="postbar"><button class="btn primary block big" data-a="openPost"><span class="bi">' + IC.cam + '</span>Poster un repas</button></div>';
     return h;
   }
   V.social = function () {
     ensure();
-    var h = '<button class="back" data-a="back">‹ Retour</button><div class="pagehd"><h1>Amis</h1></div>';
+    var logged = Soc.enabled && Soc.st === 'ready' && Soc.session && Soc.profile;
+    var h = '<div class="amishd"><button class="iconbtn" data-a="back" aria-label="Retour">' + IC.back + '</button><h1>Amis</h1>' + (logged ? '<button class="iconbtn addf" data-a="socFriends" aria-label="Gérer mes amis">' + IC.add + '</button>' : '<span></span>') + '</div>';
     if (!Soc.enabled) return h + '<div class="card"><b>Réseau social non activé</b><p class="small muted">Cette fonction est facultative. L’application fonctionne parfaitement sans, 100 % hors ligne.</p></div>';
     if (Soc.st === 'error') return h + '<div class="card center">' + msgHtml() + '<button class="btn primary mt-s" data-a="socRetry">Réessayer</button></div>';
     if (Soc.st !== 'ready') return h + '<div class="card center muted">Chargement…</div>';
@@ -176,7 +242,7 @@
   A.socMode = function (el) { Soc.mode = el.dataset.v; say(); App.render(); };
   A.socRetry = function () { Soc.msg = null; if (Soc.st === 'error') { Soc.st = 'idle'; } else { Soc.lastLoad = 0; Soc.profile = undefined; loadAll().then(refresh); } App.render(); };
   A.socRefresh = function () { reload().then(refresh); refresh(); };
-  A.socLogout = function () { run('out', function () { return Soc.sb.auth.signOut().then(reset); }); };
+  A.socLogout = function () { ui.modal = null; run('out', function () { return Soc.sb.auth.signOut().then(reset); }); };
   function submitAuth() {
     var f = Soc.form, su = Soc.mode === 'signup', email = String(f.email || '').trim(), pass = String(f.pass || ''), h = cleanHandle(f.handle);
     if (!email || !pass) return say('err', 'Renseignez votre e-mail et votre mot de passe.'), App.render();
@@ -233,6 +299,46 @@
     var id = +el.dataset.id; if (!window.confirm('Retirer @' + el.dataset.h + ' ?')) return;
     run('rm', function () { return q(Soc.sb.rpc('remove_friendship', { req: id })).then(reload); });
   };
+  A.socFilter = function (el) { Soc.filter = Soc.filter === el.dataset.id ? null : el.dataset.id; App.render(); };
+  A.socFriends = function () { say(); App.openModal({ t: 'friends' }); };
+  A.openAcct = function () { say(); App.openModal({ t: 'socacct' }); };
+  M.friends = function () {
+    var fr_ = Soc.friends.filter(function (f) { return f.kind === 'friend'; }), out = Soc.friends.filter(function (f) { return f.kind === 'out'; });
+    return '<div class="foodhero"><div class="fhn">Mes amis</div><div class="muted small">Ajoutez un ami avec son @pseudo</div></div>' + msgHtml() +
+      '<form data-soc="friend" class="frow add"><input type="text" id="sf" autocapitalize="none" autocorrect="off" placeholder="@pseudo de votre ami" maxlength="21" value="' + esc(Soc.form.friend || '') + '" data-i="sform" data-n="friend"><button class="btn primary small" type="submit"' + (Soc.busy === 'friend' ? ' disabled' : '') + '>Ajouter</button></form>' +
+      fr_.map(function (f) { return '<div class="frow">' + avatar(f.handle) + '<span class="grow">@' + esc(f.handle) + '</span><button class="iconbtn sm" data-a="socRemove" data-id="' + f.id + '" data-h="' + esc(f.handle) + '" aria-label="Retirer @' + esc(f.handle) + '">' + IC.x + '</button></div>'; }).join('') +
+      out.map(function (f) { return '<div class="frow muted">' + avatar(f.handle) + '<span class="grow">@' + esc(f.handle) + ' <span class="tiny">· demande envoyée</span></span><button class="iconbtn sm" data-a="socRemove" data-id="' + f.id + '" data-h="' + esc(f.handle) + '" aria-label="Annuler la demande">' + IC.x + '</button></div>'; }).join('') +
+      (!fr_.length && !out.length ? '<p class="tiny muted mt-s">Aucun ami pour l’instant. Demandez à vos amis leur @pseudo.</p>' : '') +
+      '<button class="btn block mt" data-a="closeModal">Fermer</button>';
+  };
+  M.socacct = function () {
+    var me = Soc.profile; if (!me) return '';
+    var n = Soc.friends.filter(function (f) { return f.kind === 'friend'; }).length;
+    return '<div class="center mt-s">' + avatar(me.handle, true) + '<div class="fhn mt-s">@' + esc(me.handle) + '</div><div class="muted small">' + n + ' ami' + (n > 1 ? 's' : '') + '</div></div>' + msgHtml() +
+      '<button class="btn block mt" data-a="socLogout">Se déconnecter</button><button class="btn block danger mt-s" data-a="socDelAcc">Supprimer mon compte</button><button class="btn block mt-s" data-a="closeModal">Fermer</button>';
+  };
+
+  /* ---------- Réactions & photo plein écran ---------- */
+  function findPost(id) { return Soc.feed.filter(function (x) { return x.id === id; })[0]; }
+  A.react = function (el) {
+    var p = findPost(el.dataset.id), k = el.dataset.k; if (!p || !Soc.sb) return;
+    var f = { heart: 'rh', muscle: 'rm', fire: 'rf' }[k], mine = (p.mine || []).slice(), i = mine.indexOf(k);
+    if (i >= 0) { mine.splice(i, 1); p[f] = Math.max(0, (p[f] || 0) - 1); } else { mine.push(k); p[f] = (p[f] || 0) + 1; }
+    p.mine = mine; refresh();
+    q(Soc.sb.rpc('toggle_reaction', { p: p.id, k: k })).catch(function (e) { say('err', errText(e)); reload().then(refresh); });
+  };
+  A.socPhoto = function (el) { App.openModal({ t: 'sphoto', id: el.dataset.id }); };
+  M.sphoto = function (m) {
+    var p = findPost(m.id); if (!p) return '<p class="muted center">Photo introuvable.</p><button class="btn block mt" data-a="closeModal">Fermer</button>';
+    var u = Soc.urls[p.path];
+    return '<div class="ph">' + avatar(p.handle) + '<div class="grow"><b>@' + esc(p.handle) + '</b><div class="tiny muted">' + (p.slot ? esc(SLL[p.slot]) + ' • ' : '') + esc(when(p.created_at)) + '</div></div><button class="iconbtn sm" data-a="closeModal" aria-label="Fermer">' + IC.x + '</button></div>' +
+      (u ? '<img class="pimg" alt="Photo de repas" src="' + esc(u.u) + '">' : '<div class="pimg pskel"></div>') +
+      ((p.caption || p.kcal) ? '<p class="pcap">' + esc(p.caption || '') + (p.kcal ? ' <span class="pk num">· ' + nf(p.kcal) + ' kcal</span>' : '') + '</p>' : '') + reactHtml(p);
+  };
+  A.postMenu = function (el) { App.openModal({ t: 'postact', id: el.dataset.id }); };
+  M.postact = function (m) {
+    return '<div class="foodhero"><div class="fhn">Cette photo</div></div><button class="btn block danger" data-a="delPost" data-id="' + esc(m.id) + '">🗑 Supprimer la photo</button><button class="btn block mt-s" data-a="closeModal">Annuler</button>';
+  };
 
   /* ---------- Actions : photos ---------- */
   function prep(file) {
@@ -259,17 +365,21 @@
   }
   A.openPost = function () {
     if (Soc.draft && Soc.draft.url) URL.revokeObjectURL(Soc.draft.url);
-    Soc.draft = { slot: guessSlot(), cap: '', blob: null, url: '' }; say(); App.openModal({ t: 'post' });
+    Soc.draft = { slot: guessSlot(), cap: '', blob: null, url: '', kcalOn: true }; say(); App.openModal({ t: 'post' });
   };
   M.post = function () {
-    var d = Soc.draft || { slot: null, cap: '' }, b = Soc.busy === 'post';
-    return '<div class="foodhero"><div class="fhn">Poster un repas</div><div class="muted small">Visible par vos amis pendant 30 jours</div></div>' + msgHtml() +
-      (d.url ? '<img class="pimg prev" alt="Aperçu" src="' + esc(d.url) + '">' : '<div class="pimg pskel prev"></div>') +
-      '<div class="row gap mt-s"><label class="btn grow center" for="pcam">📷 Prendre</label><label class="btn grow center" for="pgal">🖼 Galerie</label></div>' +
+    var d = Soc.draft || { slot: null, cap: '', kcalOn: true }, b = Soc.busy === 'post', me = Soc.profile || { handle: '?' }, ill = App.ILL || {};
+    var kc = slotKcal(d.slot);
+    return '<div class="pshd"><button class="iconbtn" data-a="closeModal" aria-label="Fermer">' + IC.x + '</button><b>Poster un repas</b><span></span></div>' + msgHtml() +
+      '<div class="pprev">' + (d.url ? '<img alt="Aperçu" src="' + esc(d.url) + '"><div class="pchg"><label class="chip" for="pcam">📷 Reprendre</label><label class="chip" for="pgal">🖼 Galerie</label></div>'
+        : '<div class="pempty"><label class="btn primary" for="pcam"><span class="bi">' + IC.cam + '</span>Prendre une photo</label><label class="btn" for="pgal">🖼 Choisir dans la galerie</label></div>') + '</div>' +
       '<input class="vh" type="file" id="pcam" accept="image/*" capture="environment" data-c="pfile"><input class="vh" type="file" id="pgal" accept="image/*" data-c="pfile">' +
-      '<div class="slotchips">' + ['b', 'm', 'd', 's'].map(function (s) { return '<button class="chip' + (d.slot === s ? ' on' : '') + '" type="button" data-a="pslot" data-slot="' + s + '">' + SLN[s] + '</button>'; }).join('') + '</div>' +
-      '<label class="field"><span>Légende (facultatif)</span><input type="text" id="pcap" maxlength="200" placeholder="Poulet riz brocoli 💪" value="' + esc(d.cap || '') + '" data-i="pcap"></label>' +
-      '<button class="btn primary block big" data-a="postPublish"' + (!d.blob || b ? ' disabled' : '') + '>' + (b ? 'Envoi…' : 'Publier') + '</button><button class="btn block mt-s" data-a="closeModal">Annuler</button>';
+      '<div class="pwho">' + avatar(me.handle) + '<b class="grow">@' + esc(me.handle) + '</b><span class="pill">👥 Amis</span></div>' +
+      '<div class="psl">Repas</div><div class="slotgrid">' + ['b', 'm', 'd', 's'].map(function (x) {
+        return '<button type="button" class="slt' + (d.slot === x ? ' on' : '') + '" data-a="pslot" data-slot="' + x + '"><span class="si">' + (ill[x] || '') + '</span><span>' + SLN[x] + '</span></button>'; }).join('') + '</div>' +
+      (kc > 0 ? '<button type="button" class="kswitch' + (d.kcalOn ? ' on' : '') + '" data-a="pkcal" role="switch" aria-checked="' + (d.kcalOn ? 'true' : 'false') + '"><span class="sw"><i></i></span><span class="grow">Afficher mes kcal <b class="num">(' + nf(kc) + ')</b></span></button>' : '') +
+      '<label class="field"><input type="text" id="pcap" maxlength="200" placeholder="Ajouter une légende…" aria-label="Légende" value="' + esc(d.cap || '') + '" data-i="pcap"></label>' +
+      '<button class="btn primary block big" data-a="postPublish"' + (!d.blob || b ? ' disabled' : '') + '><span class="bi">' + IC.send + '</span>' + (b ? 'Envoi…' : 'Publier') + '</button>';
   };
   I.pcap = function (el) { if (Soc.draft) Soc.draft.cap = el.value; };
   I.pfile = function (el) {
@@ -282,16 +392,19 @@
   };
   A.pslot = function (el) {
     var cap = $('pcap'); if (cap && Soc.draft) Soc.draft.cap = cap.value;
-    Soc.draft.slot = Soc.draft.slot === el.dataset.slot ? null : el.dataset.slot; ui.modalKeep = true; App.render();
+    Soc.draft.slot = el.dataset.slot; ui.modalKeep = true; App.render();
   };
+  A.pkcal = function () { var cap = $('pcap'); if (cap && Soc.draft) Soc.draft.cap = cap.value; Soc.draft.kcalOn = !Soc.draft.kcalOn; ui.modalKeep = true; App.render(); };
   A.postPublish = function () {
     var d = Soc.draft, cap = $('pcap'); if (!d || !d.blob || Soc.busy) return;
     if (cap) d.cap = cap.value;
     var uid = Soc.session && Soc.session.user && Soc.session.user.id, path = uid + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+    var row = { path: path, caption: (d.cap || '').trim() || null, slot: d.slot || null }, kc = d.kcalOn ? slotKcal(d.slot) : 0;
+    if (kc > 0) row.kcal = Math.min(5000, kc);
     run('post', function () {
       return Soc.sb.storage.from('meals').upload(path, d.blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
         if (r.error) throw r.error;
-        return q(Soc.sb.from('posts').insert({ path: path, caption: (d.cap || '').trim() || null, slot: d.slot || null })).catch(function (e) {
+        return q(Soc.sb.from('posts').insert(row)).catch(function (e) {
           return Soc.sb.storage.from('meals').remove([path]).then(function () { throw e; }, function () { throw e; });
         });
       }).then(function () {
@@ -300,13 +413,16 @@
     }, 'Photo publiée');
   };
   A.delPost = function (el) {
-    var id = el.dataset.id, p = Soc.feed.filter(function (x) { return x.id === id; })[0]; if (!p || !window.confirm('Supprimer cette photo ?')) return;
+    var id = el.dataset.id, p = findPost(id); if (!p) return;
+    ui.modal = null;
+    if (!window.confirm('Supprimer cette photo ?')) return App.render();
     run('delp', function () {
       return Soc.sb.storage.from('meals').remove([p.path]).then(function () { return q(Soc.sb.from('posts').delete().eq('id', id)); }).then(reload);
     }, 'Photo supprimée');
   };
   A.socDelAcc = function () {
     if (!window.confirm('Supprimer définitivement votre compte, vos amis et vos photos en ligne ? (Vos données de suivi sur cet appareil ne sont pas touchées.)')) return;
+    ui.modal = null;
     run('delacc', function () {
       return q(Soc.sb.from('posts').select('path').eq('user_id', Soc.profile.id)).then(function (rows) {
         var ps = (rows || []).map(function (x) { return x.path; });
@@ -315,8 +431,13 @@
         .then(function () { return Soc.sb.auth.signOut().catch(function () {}); }).then(reset);
     }, 'Compte supprimé');
   };
-  /* Photos : redonne une URL fraîche quand l'application revient au premier plan */
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && onSocial() && Soc.session && Soc.st === 'ready' && !Soc.loading) { reload().then(refresh); } });
+  /* Au retour au premier plan : nouvelles photos / demandes (pastille de l'accueil, URL de photos fraîches) */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !Soc.enabled) return;
+    if (Soc.st === 'ready' && Soc.session && !Soc.loading && !Soc.busy && Date.now() - Soc.lastLoad > 30000) reload().then(afterLoad);
+    else if (Soc.st === 'idle') peek();
+  });
+  setTimeout(peek, 1500);
   /* social.js se charge après le premier rendu : on redessine pour faire apparaître l'icône Amis de l'accueil */
   if (Soc.enabled) setTimeout(function () { if (App.render && !ui.modal) App.render(); }, 0);
 })();

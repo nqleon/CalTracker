@@ -27,7 +27,17 @@ create table if not exists public.posts (
   slot text check (slot in ('b','m','d','s')),
   created_at timestamptz not null default now()
 );
+alter table public.posts add column if not exists kcal int check (kcal is null or (kcal >= 0 and kcal <= 5000));
 create index if not exists posts_user_created on public.posts (user_id, created_at desc);
+
+create table if not exists public.reactions (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('heart','muscle','fire')),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id, kind)
+);
+alter table public.reactions enable row level security;  -- aucun accès direct : tout passe par toggle_reaction()
 
 -- Droits d'accès aux tables (nécessaires si « Grant API access to new tables automatically » est décoché)
 grant usage on schema public to authenticated;
@@ -127,11 +137,32 @@ language sql stable security definer set search_path = public as $$
   order by f.status desc, p.handle;
 $$;
 
--- Fil d'actualité : moi + mes amis, 30 derniers jours
+-- Réaction (❤️ 💪 🔥) : ajoute ou retire la mienne, uniquement sur une publication que je peux voir
+create or replace function public.toggle_reaction(p uuid, k text) returns void
+language plpgsql security definer set search_path = public as $$
+declare owner uuid;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  select user_id into owner from posts where id = p;
+  if owner is null or not (owner = auth.uid() or public.are_friends(auth.uid(), owner)) then raise exception 'not_found'; end if;
+  if exists (select 1 from reactions where post_id = p and user_id = auth.uid() and kind = k) then
+    delete from reactions where post_id = p and user_id = auth.uid() and kind = k;
+  else
+    insert into reactions (post_id, user_id, kind) values (p, auth.uid(), k);
+  end if;
+end $$;
+
+-- Fil d'actualité : moi + mes amis, 30 derniers jours (avec les réactions)
+drop function if exists public.feed(int);
 create or replace function public.feed(lim int default 40)
-returns table (id uuid, user_id uuid, handle text, path text, caption text, slot text, created_at timestamptz)
+returns table (id uuid, user_id uuid, handle text, path text, caption text, slot text, kcal int, created_at timestamptz,
+               rh int, rm int, rf int, mine text[])
 language sql stable security definer set search_path = public as $$
-  select po.id, po.user_id, pr.handle, po.path, po.caption, po.slot, po.created_at
+  select po.id, po.user_id, pr.handle, po.path, po.caption, po.slot, po.kcal, po.created_at,
+    (select count(*) from reactions r where r.post_id = po.id and r.kind = 'heart')::int,
+    (select count(*) from reactions r where r.post_id = po.id and r.kind = 'muscle')::int,
+    (select count(*) from reactions r where r.post_id = po.id and r.kind = 'fire')::int,
+    coalesce((select array_agg(r.kind) from reactions r where r.post_id = po.id and r.user_id = auth.uid()), '{}'::text[])
   from posts po join profiles pr on pr.id = po.user_id
   where po.created_at > now() - interval '30 days'
     and (po.user_id = auth.uid() or public.are_friends(auth.uid(), po.user_id))
@@ -149,10 +180,10 @@ end $$;
 
 revoke all on function public.my_profile(), public.create_profile(text), public.send_request(text),
   public.respond_request(bigint, boolean), public.remove_friendship(bigint), public.friends_list(),
-  public.feed(int), public.are_friends(uuid, uuid), public.delete_my_account() from public, anon;
+  public.feed(int), public.are_friends(uuid, uuid), public.delete_my_account(), public.toggle_reaction(uuid, text) from public, anon;
 grant execute on function public.my_profile(), public.create_profile(text), public.send_request(text),
   public.respond_request(bigint, boolean), public.remove_friendship(bigint), public.friends_list(),
-  public.feed(int), public.are_friends(uuid, uuid), public.delete_my_account() to authenticated;
+  public.feed(int), public.are_friends(uuid, uuid), public.delete_my_account(), public.toggle_reaction(uuid, text) to authenticated;
 
 -- ---------- Stockage des photos (privé, 1 Mo max, JPEG) ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
