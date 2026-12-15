@@ -397,3 +397,29 @@ h2.sech { display: flex; align-items: center; gap: 10px; font-size: 16px; margin
 .fmicro td { padding: 6px 0; border-top: 1px solid var(--glass-line); }
 .fmicro td:nth-child(2), .fmicro td:nth-child(3) { text-align: right; width: 22%; }
 .fmicro td:nth-child(2) { color: var(--muted); }
+
+/* ---------- v18 — réseau social (Amis) ---------- */
+input[type=email], input[type=password] { width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; min-height: 44px; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.av { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 750; font-size: 16px; color: #fff; background: var(--grad); box-shadow: var(--glow); }
+.socme { display: flex; align-items: center; gap: 12px; }
+.socme b { font-size: 17px; }
+.socmsg { padding: 10px 12px; border-radius: 12px; font-size: 14px; margin-bottom: 12px; }
+.socmsg.err { background: rgba(255,90,90,.14); color: var(--danger); }
+.socmsg.ok { background: rgba(60,200,140,.16); color: var(--text); }
+.socauth .field input { width: 100%; }
+.socfeedhd { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 4px 8px; }
+.card.post { padding: 12px; }
+.card.post .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pimg { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; background: var(--glass-in); }
+.pimg.prev { aspect-ratio: 4 / 3; margin-top: 12px; }
+.pskel { animation: pskel 1.4s ease-in-out infinite; }
+@keyframes pskel { 50% { opacity: .55; } }
+.pcap { margin: 10px 2px 2px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.fiche .fh, .card > .fh { font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+.frow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--glass-line); }
+.frow:first-of-type { border-top: 0; }
+.frow.add { border-top: 0; padding-top: 0; }
+.frow.add input { flex: 1; min-width: 0; }
+.row.gap { gap: 8px; }
+.row .btn.grow { margin: 0; }

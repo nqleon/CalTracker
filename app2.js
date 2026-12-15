@@ -33,6 +33,10 @@
     var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">›</span></button>'; };
     var h = '<div class="pagehd"><h1>Plus</h1></div>';
     h += '<div class="card idcard"><div class="appic">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
+    if (App.Soc && App.Soc.enabled) {
+      var nreq = (App.Soc.friends || []).filter(function (f) { return f.kind === 'in'; }).length;
+      h += '<div class="card grp">' + row('👥', 'Amis &amp; photos', nreq ? nreq + ' demande' + (nreq > 1 ? 's' : '') : '', 'data-a="sub" data-s="social"') + '</div>';
+    }
     h += '<div class="card grp">' +
       row('🎯', 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
       row('🥗', 'Infos nutritionnelles', '', 'data-a="openMicro"') +
@@ -47,7 +51,7 @@
     h += '<div class="card grp">' +
       row('📖', 'Aide &amp; support', '', 'data-a="sub" data-s="guide"') +
       row('ℹ️', 'À propos', '', 'data-a="openAbout"') + '</div>';
-    h += '<p class="tiny muted center mt">CalTracker · toutes les données restent sur cet appareil</p>';
+    h += '<p class="tiny muted center mt">CalTracker · vos données restent sur cet appareil' + (App.Soc && App.Soc.enabled ? '<br>Seules les photos que vous postez dans « Amis » sont envoyées en ligne.' : '') + '</p>';
     return h;
   };
   A.cycleTheme = function () { var o = ['auto', 'light', 'dark'], i = o.indexOf(S.settings.theme || 'auto'); S.settings.theme = o[(i + 1) % 3]; commit(); };
