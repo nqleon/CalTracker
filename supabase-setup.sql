@@ -29,6 +29,10 @@ create table if not exists public.posts (
 );
 create index if not exists posts_user_created on public.posts (user_id, created_at desc);
 
+-- Droits d'accès aux tables (nécessaires si « Grant API access to new tables automatically » est décoché)
+grant usage on schema public to authenticated;
+grant select, insert, delete on public.posts to authenticated;
+
 -- ---------- Amis ----------
 create or replace function public.are_friends(u1 uuid, u2 uuid) returns boolean
 language sql stable security definer set search_path = public as $$
