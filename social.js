@@ -25,6 +25,7 @@
       ['at least', 'Mot de passe : 6 caractères minimum.'], ['not confirmed', 'Confirmez d’abord votre e-mail (lien reçu par mail), puis connectez-vous.'],
       ['rate limit', 'Trop de tentatives, réessayez dans quelques minutes.'], ['valid email', 'Adresse e-mail invalide.'],
       ['Failed to fetch', 'Pas de connexion internet.'], ['NetworkError', 'Pas de connexion internet.'], ['Load failed', 'Pas de connexion internet.'],
+      ['schema cache', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor → Run).'], ['column', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor → Run).'],
       ['JWT', 'Session expirée, reconnectez-vous.'], ['exceeded', 'Photo trop lourde.']
     ];
     for (var i = 0; i < map.length; i++) if (m.indexOf(map[i][0]) >= 0) return map[i][1];

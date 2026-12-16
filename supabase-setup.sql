@@ -200,3 +200,6 @@ create policy meals_select on storage.objects for select to authenticated
 drop policy if exists meals_delete on storage.objects;
 create policy meals_delete on storage.objects for delete to authenticated
   using (bucket_id = 'meals' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Recharge immédiatement la liste des fonctions de l'API (évite « not found in the schema cache »)
+notify pgrst, 'reload schema';
