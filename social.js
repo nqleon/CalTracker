@@ -25,7 +25,7 @@
       ['at least', 'Mot de passe : 6 caractères minimum.'], ['not confirmed', 'Confirmez d’abord votre e-mail (lien reçu par mail), puis connectez-vous.'],
       ['rate limit', 'Trop de tentatives, réessayez dans quelques minutes.'], ['valid email', 'Adresse e-mail invalide.'],
       ['Failed to fetch', 'Pas de connexion internet.'], ['NetworkError', 'Pas de connexion internet.'], ['Load failed', 'Pas de connexion internet.'],
-      ['schema cache', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor → Run).'], ['column', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor → Run).'],
+      ['schema cache', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor > Run).'], ['column', 'Base de données pas à jour : relancez supabase-setup.sql dans Supabase (SQL Editor > Run).'],
       ['JWT', 'Session expirée, reconnectez-vous.'], ['exceeded', 'Photo trop lourde.']
     ];
     for (var i = 0; i < map.length; i++) if (m.indexOf(map[i][0]) >= 0) return map[i][1];
@@ -66,16 +66,9 @@
     ((L && L.e) || []).forEach(function (e) { var g = e.s === 's2' ? 's' : e.s; if (g === slot) t += e.k || 0; });
     return Math.round(t);
   }
-  var IC = {
-    cam: '<svg viewBox="0 0 24 24"><path d="M4 8.500A2.500 2.500 0 0 1 6.500 6h1.600l1.200-1.700h5.400L16 6h1.500A2.500 2.500 0 0 1 20 8.500v8A2.500 2.500 0 0 1 17.500 19h-11A2.500 2.500 0 0 1 4 16.500z"/><circle cx="12" cy="12.500" r="3.300"/></svg>',
-    add: '<svg viewBox="0 0 24 24"><circle cx="10" cy="8.500" r="3.300"/><path d="M3.800 19c.5-3.300 2.800-5 6.200-5s5.700 1.700 6.200 5M19 8v6M16 11h6"/></svg>',
-    send: '<svg viewBox="0 0 24 24"><path d="M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z"/></svg>',
-    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-    dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg>',
-    x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'
-  };
-  var RK = [['heart', 'rh', '❤️'], ['muscle', 'rm', '💪'], ['fire', 'rf', '🔥']];
+  var Ic_ = window.Icons;
+  var IC = { cam: Ic_('camera'), add: Ic_('user-plus'), send: Ic_('send'), plus: Ic_('plus'), dots: Ic_('ellipsis'), x: Ic_('x'), back: Ic_('chevron-left') };
+  var RK = [['heart', 'rh', 'heart', 'J’aime'], ['muscle', 'rm', 'biceps-flexed', 'Force'], ['fire', 'rf', 'flame', 'Feu']];
   function rel(iso) {
     var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 60) return 'à l’instant'; if (s < 3600) return 'il y a ' + Math.floor(s / 60) + ' min';
@@ -187,7 +180,7 @@
     var mine = p.mine || [];
     return '<div class="react">' + RK.map(function (r) {
       var n = p[r[1]] || 0;
-      return '<button class="rp' + (mine.indexOf(r[0]) >= 0 ? ' on' : '') + '" data-a="react" data-id="' + esc(p.id) + '" data-k="' + r[0] + '" aria-label="Réaction ' + r[2] + '"><span>' + r[2] + '</span>' + (n ? '<b class="num">' + n + '</b>' : '') + '</button>';
+      return '<button class="rp' + (mine.indexOf(r[0]) >= 0 ? ' on' : '') + '" data-a="react" data-id="' + esc(p.id) + '" data-k="' + r[0] + '" aria-label="Réaction ' + r[3] + '">' + Ic_(r[2]) + (n ? '<b class="num">' + n + '</b>' : '') + '</button>';
     }).join('') + '</div>';
   }
   function postHtml(p) {
@@ -213,7 +206,7 @@
     var me = Soc.profile, h = '', sp = Soc.seenPrev != null ? Soc.seenPrev : getSeen();
     if (Soc.pendingMark && !Soc.loading) { Soc.pendingMark = false; setSeen(Date.now()); Soc._bd = 0; }
     var reqs = Soc.friends.filter(function (f) { return f.kind === 'in'; }), fr_ = Soc.friends.filter(function (f) { return f.kind === 'friend'; });
-    h += '<div class="socrow"><button class="socme" data-a="openAcct">' + avatar(me.handle, true) + '<span class="grow"><b>@' + esc(me.handle) + '</b><span class="tiny muted">Voir mon profil ›</span></span></button><button class="iconbtn sm" data-a="socRefresh" aria-label="Actualiser"' + (Soc.loading ? ' disabled' : '') + '>↻</button></div>';
+    h += '<div class="socrow"><button class="socme" data-a="openAcct">' + avatar(me.handle, true) + '<span class="grow"><b>@' + esc(me.handle) + '</b><span class="tiny muted">Voir mon profil</span></span></button><button class="iconbtn sm" data-a="socRefresh" aria-label="Actualiser"' + (Soc.loading ? ' disabled' : '') + '>' + Ic_('refresh-cw') + '</button></div>';
     h += msgHtml() + storiesHtml(fr_, sp);
     if (reqs.length) h += '<div class="reqs"><div class="socfeedhd"><b>Demandes d’amis</b></div>' + reqs.map(function (r) {
       return '<div class="card frow">' + avatar(r.handle) + '<span class="grow"><b>@' + esc(r.handle) + '</b></span><button class="btn small primary" data-a="socAccept" data-id="' + r.id + '">Accepter</button><button class="btn small" data-a="socDecline" data-id="' + r.id + '">Refuser</button></div>';
@@ -338,7 +331,7 @@
   };
   A.postMenu = function (el) { App.openModal({ t: 'postact', id: el.dataset.id }); };
   M.postact = function (m) {
-    return '<div class="foodhero"><div class="fhn">Cette photo</div></div><button class="btn block danger" data-a="delPost" data-id="' + esc(m.id) + '">🗑 Supprimer la photo</button><button class="btn block mt-s" data-a="closeModal">Annuler</button>';
+    return '<div class="foodhero"><div class="fhn">Cette photo</div></div><button class="btn block danger" data-a="delPost" data-id="' + esc(m.id) + '">' + Ic_('trash-2') + 'Supprimer la photo</button><button class="btn block mt-s" data-a="closeModal">Annuler</button>';
   };
 
   /* ---------- Actions : photos ---------- */
@@ -372,10 +365,10 @@
     var d = Soc.draft || { slot: null, cap: '', kcalOn: true }, b = Soc.busy === 'post', me = Soc.profile || { handle: '?' }, ill = App.ILL || {};
     var kc = slotKcal(d.slot);
     return '<div class="pshd"><button class="iconbtn" data-a="closeModal" aria-label="Fermer">' + IC.x + '</button><b>Poster un repas</b><span></span></div>' + msgHtml() +
-      '<div class="pprev">' + (d.url ? '<img alt="Aperçu" src="' + esc(d.url) + '"><div class="pchg"><label class="chip" for="pcam">📷 Reprendre</label><label class="chip" for="pgal">🖼 Galerie</label></div>'
-        : '<div class="pempty"><label class="btn primary" for="pcam"><span class="bi">' + IC.cam + '</span>Prendre une photo</label><label class="btn" for="pgal">🖼 Choisir dans la galerie</label></div>') + '</div>' +
+      '<div class="pprev">' + (d.url ? '<img alt="Aperçu" src="' + esc(d.url) + '"><div class="pchg"><label class="chip" for="pcam">' + Ic_('camera') + 'Reprendre</label><label class="chip" for="pgal">' + Ic_('image') + 'Galerie</label></div>'
+        : '<div class="pempty"><label class="btn primary" for="pcam"><span class="bi">' + IC.cam + '</span>Prendre une photo</label><label class="btn" for="pgal"><span class="bi">' + Ic_('image') + '</span>Choisir dans la galerie</label></div>') + '</div>' +
       '<input class="vh" type="file" id="pcam" accept="image/*" capture="environment" data-c="pfile"><input class="vh" type="file" id="pgal" accept="image/*" data-c="pfile">' +
-      '<div class="pwho">' + avatar(me.handle) + '<b class="grow">@' + esc(me.handle) + '</b><span class="pill">👥 Amis</span></div>' +
+      '<div class="pwho">' + avatar(me.handle) + '<b class="grow">@' + esc(me.handle) + '</b><span class="pill">' + Ic_('users') + 'Amis</span></div>' +
       '<div class="psl">Repas</div><div class="slotgrid">' + ['b', 'm', 'd', 's'].map(function (x) {
         return '<button type="button" class="slt' + (d.slot === x ? ' on' : '') + '" data-a="pslot" data-slot="' + x + '"><span class="si">' + (ill[x] || '') + '</span><span>' + SLN[x] + '</span></button>'; }).join('') + '</div>' +
       (kc > 0 ? '<button type="button" class="kswitch' + (d.kcalOn ? ' on' : '') + '" data-a="pkcal" role="switch" aria-checked="' + (d.kcalOn ? 'true' : 'false') + '"><span class="sw"><i></i></span><span class="grow">Afficher mes kcal <b class="num">(' + nf(kc) + ')</b></span></button>' : '') +

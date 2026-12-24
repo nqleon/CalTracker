@@ -189,12 +189,12 @@
   var origAdd = M.add;
   M.add = function (m) {
     var h = origAdd(m);
-    if (!m.sel) h = h.replace('</h2>', '</h2><button class="btn block mb" data-a="openScan">📷 Scanner un code-barres</button>');
+    if (!m.sel) h = h.replace('</h2>', '</h2><button class="btn block mb" data-a="openScan"><span class="bi">' + (window.Icons ? window.Icons('scan-barcode') : '') + '</span>Scanner un code-barres</button>');
     return h;
   };
   var origFoods = V.foods;
   V.foods = function () {
-    return origFoods().replace('</p>', '</p><button class="btn block mb" data-a="openScan">📷 Scanner un code-barres</button>');
+    return origFoods().replace('</p>', '</p><button class="btn block mb" data-a="openScan"><span class="bi">' + (window.Icons ? window.Icons('scan-barcode') : '') + '</span>Scanner un code-barres</button>');
   };
 
   /* Fermeture d'une fenêtre en la faisant glisser vers le bas (poignée ou titre).

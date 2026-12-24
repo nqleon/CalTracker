@@ -5,7 +5,8 @@
   var esc = App.esc, fr = App.fr, $ = App.$, parseNum = App.parseNum, commit = App.commit, render = App.render, toast = App.toast, dlabel = App.dlabel, norm = App.norm;
   var PHASES = App.PHASES;
 
-  function back() { return '<button class="back" data-a="back">‹ Retour</button>'; }
+  var Ic = window.Icons;
+  function back() { return '<button class="back" data-a="back">' + Ic('chevron-left') + 'Retour</button>'; }
   A.back = function () { if (ui.sub === 'social' && ui.socFrom) { ui.tab = ui.socFrom; } ui.socFrom = null; ui.sub = null; render(); };
   function targetsNow() {
     var W = E.weightNow(S), t = E.dayTarget(S, E.today(), true);
@@ -30,27 +31,27 @@
     var q = targetsNow(), ph = S.phase, info = E.phaseInfo(S, E.today()), th = S.settings.theme;
     var thLab = th === 'light' ? 'Clair' : (th === 'dark' ? 'Sombre' : 'Système');
     var due = E.checkinDue(S, E.today());
-    var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">›</span></button>'; };
+    var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">' + Ic('chevron-right') + '</span></button>'; };
     var h = '<div class="pagehd"><h1>Plus</h1></div>';
     h += '<div class="card idcard"><div class="appic">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
     if (App.Soc && App.Soc.enabled) {
       var nreq = (App.Soc.friends || []).filter(function (f) { return f.kind === 'in'; }).length;
-      h += '<div class="card grp">' + row('👥', 'Amis &amp; photos', nreq ? nreq + ' demande' + (nreq > 1 ? 's' : '') : '', 'data-a="sub" data-s="social"') + '</div>';
+      h += '<div class="card grp">' + row(Ic('users'), 'Amis &amp; photos', nreq ? nreq + ' demande' + (nreq > 1 ? 's' : '') : '', 'data-a="sub" data-s="social"') + '</div>';
     }
     h += '<div class="card grp">' +
-      row('🎯', 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
-      row('🥗', 'Infos nutritionnelles', '', 'data-a="openMicro"') +
-      row('🌓', 'Apparence', thLab, 'data-a="cycleTheme"') +
-      '<div class="srow"><span class="si2">🔔</span><span class="grow">Notifications</span><button class="sw' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemindMore" role="switch" aria-checked="' + (S.settings.remind !== false) + '" aria-label="Rappels dans l’application"><i></i></button></div></div>';
+      row(Ic('target'), 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
+      row(Ic('leaf'), 'Infos nutritionnelles', '', 'data-a="openMicro"') +
+      row(Ic('sun-moon'), 'Apparence', thLab, 'data-a="cycleTheme"') +
+      '<div class="srow"><span class="si2">' + Ic('bell') + '</span><span class="grow">Notifications</span><button class="sw' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemindMore" role="switch" aria-checked="' + (S.settings.remind !== false) + '" aria-label="Rappels dans l’application"><i></i></button></div></div>';
     h += '<div class="card grp">' +
-      row('📊', 'Bilan hebdomadaire', due ? 'Prêt' : '', 'data-a="sub" data-s="checkin"') +
-      row('📏', 'Mesures, photos et pas', '', 'data-a="sub" data-s="body"') +
-      row('🍱', 'Mes repas', (S.recipes || []).length ? String(S.recipes.length) : '', 'data-a="sub" data-s="recipes"') +
-      row('🥦', 'Mes aliments', Object.keys(S.prefs.fav).length + ' ★', 'data-a="sub" data-s="foods"') +
-      row('💾', 'Mes données', 'Export / import', 'data-a="sub" data-s="data"') + '</div>';
+      row(Ic('chart-column'), 'Bilan hebdomadaire', due ? 'Prêt' : '', 'data-a="sub" data-s="checkin"') +
+      row(Ic('ruler'), 'Mesures, photos et pas', '', 'data-a="sub" data-s="body"') +
+      row(Ic('utensils-crossed'), 'Mes repas', (S.recipes || []).length ? String(S.recipes.length) : '', 'data-a="sub" data-s="recipes"') +
+      row(Ic('apple'), 'Mes aliments', Object.keys(S.prefs.fav).length + ' favori' + (Object.keys(S.prefs.fav).length > 1 ? 's' : ''), 'data-a="sub" data-s="foods"') +
+      row(Ic('database'), 'Mes données', 'Export / import', 'data-a="sub" data-s="data"') + '</div>';
     h += '<div class="card grp">' +
-      row('📖', 'Aide &amp; support', '', 'data-a="sub" data-s="guide"') +
-      row('ℹ️', 'À propos', '', 'data-a="openAbout"') + '</div>';
+      row(Ic('circle-help'), 'Aide &amp; support', '', 'data-a="sub" data-s="guide"') +
+      row(Ic('info'), 'À propos', '', 'data-a="openAbout"') + '</div>';
     h += '<p class="tiny muted center mt">CalTracker · vos données restent sur cet appareil' + (App.Soc && App.Soc.enabled ? '<br>Seules les photos que vous postez dans « Amis » sont envoyées en ligne.' : '') + '</p>';
     return h;
   };
@@ -66,7 +67,7 @@
   V.checkin = function () {
     var t0 = E.today(), mon = E.add(E.mondayOf(t0), 7 * ui.weekOff), st = E.weekStats(S, mon, t0);
     var h = back() + '<h1>Bilan hebdomadaire</h1>';
-    h += '<div class="row between mb"><button class="iconbtn" data-a="weekNav" data-v="-1">‹</button><b>Semaine du ' + esc(dlabel(mon)) + '</b><button class="iconbtn" data-a="weekNav" data-v="1"' + (ui.weekOff >= 0 ? ' disabled style="opacity:.3"' : '') + '>›</button></div>';
+    h += '<div class="row between mb"><button class="iconbtn" data-a="weekNav" data-v="-1" aria-label="Semaine précédente">' + Ic('chevron-left') + '</button><b>Semaine du ' + esc(dlabel(mon)) + '</b><button class="iconbtn" data-a="weekNav" data-v="1"' + (ui.weekOff >= 0 ? ' disabled style="opacity:.3"' : '') + ' aria-label="Semaine suivante">' + Ic('chevron-right') + '</button></div>';
     var maxK = 0; st.days.forEach(function (d) { maxK = Math.max(maxK, d.t.k, d.tg.kcal * 1.15); });
     h += '<div class="card"><div class="wkbars">' + st.days.map(function (d, i) {
       var hgt = maxK ? Math.max(3, d.t.k / maxK * 70) : 3, cls = !d.counted ? 'off' : (d.t.k > d.tg.kcal * 1.1 ? 'over' : '');
@@ -164,15 +165,15 @@
     // Jours de repos
     var sp = S.special, pat = E.pattern(S);
     h += '<h2>Jours de repos</h2><div class="card"><p class="small muted">Les jours sans entraînement ont moins de glucides ; ces calories sont redistribuées sur les jours d’entraînement : le total de la semaine ne change pas.</p>' +
-      '<div class="weekpills">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button class="' + (sp.restDays.indexOf(i) >= 0 ? 'on' : '') + '" data-a="toggleRest" data-i="' + i + '"><span>' + App.DAYL[i] + '</span><b>' + (sp.restDays.indexOf(i) >= 0 ? '😴' : '🏋️') + '</b></button>'; }).join('') + '</div>' +
+      '<div class="weekpills">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button class="' + (sp.restDays.indexOf(i) >= 0 ? 'on' : '') + '" data-a="toggleRest" data-i="' + i + '"><span>' + App.DAYL[i] + '</span><b>' + (sp.restDays.indexOf(i) >= 0 ? Ic('bed-double') : Ic('dumbbell')) + '</b></button>'; }).join('') + '</div>' +
       '<div class="row between"><span class="small muted">Réduction le jour de repos</span><b id="lbl-restCut" class="num">' + sp.restCut + ' %</b></div><input type="range" min="0" max="15" step="1" value="' + sp.restCut + '" data-i="restLbl" data-c="restCut">' +
       '<p class="small muted">Repos : <b class="num">' + fr(pat.restK) + '</b> kcal · entraînement : <b class="num">' + fr(pat.days.filter(function (d) { return d.type === 'train'; }).map(function (d) { return d.kcal; })[0] || S.targets.kcal) + '</b> kcal</p></div>';
 
     // Réalimentation
     var inCut = ph.type === 'cut' || ph.type === 'minicut';
     h += '<h2>Jour de réalimentation</h2><div class="card"><p class="small muted">Un jour par semaine aux calories d’entretien (surtout des glucides, un peu moins de lipides), les autres jours sont légèrement abaissés pour garder le même déficit hebdomadaire. Utile surtout en sèche avancée ; les preuves d’un bénéfice physiologique sont minces, le bénéfice pratique est réel pour certains.</p>' +
-      (inCut ? '<label class="check' + (sp.refeedOn ? ' on' : '') + '" data-a="toggleRefeed" style="border:0"><span class="box">✓</span><div class="grow">Activer la réalimentation hebdomadaire</div></label>' +
-        '<div class="weekpills">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button class="' + (sp.refeedDay === i ? 'on' : '') + '" data-a="setRefeedDay" data-i="' + i + '"><span>' + App.DAYL[i] + '</span><b>' + (sp.refeedDay === i ? '🍚' : '·') + '</b></button>'; }).join('') + '</div>' +
+      (inCut ? '<label class="check' + (sp.refeedOn ? ' on' : '') + '" data-a="toggleRefeed" style="border:0"><span class="box">' + Ic('check') + '</span><div class="grow">Activer la réalimentation hebdomadaire</div></label>' +
+        '<div class="weekpills">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<button class="' + (sp.refeedDay === i ? 'on' : '') + '" data-a="setRefeedDay" data-i="' + i + '"><span>' + App.DAYL[i] + '</span><b>' + (sp.refeedDay === i ? Ic('wheat') : '·') + '</b></button>'; }).join('') + '</div>' +
         (pat.refeedOn ? '<p class="small muted">Réalimentation : <b class="num">' + fr(pat.refK) + '</b> kcal · autres jours : environ <b class="num">' + fr(Math.round(pat.days.filter(function (d) { return d.type === 'train'; }).map(function (d) { return d.kcal; })[0] || S.targets.kcal)) + '</b> kcal.</p>' : (sp.refeedOn ? '<p class="small muted">Inactive : l’objectif est déjà proche de l’entretien.</p>' : '')) :
         '<p class="small" style="color:var(--warn)">Disponible uniquement pendant une sèche ou une mini-coupure.</p>') + '</div>';
     return h;
@@ -206,9 +207,9 @@
   function frow(f) {
     var fv = !!S.prefs.fav[f.id], ex = !!S.prefs.ex[f.id];
     return '<div class="frow' + (ex ? ' ex' : '') + '"><div class="grow">' + esc(f.n) + (f.cu ? ' <span class="tag gray">perso</span>' : '') + '<div class="tiny muted num">' + fr(f.k) + ' kcal · P ' + fr(f.p, 1) + ' · G ' + fr(f.c, 1) + ' · L ' + fr(f.f, 1) + '</div></div>' +
-      '<button class="iconbtn" data-a="editFood" data-id="' + f.id + '" aria-label="Modifier">✎</button>' +
-      '<button class="iconbtn star' + (fv ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + (fv ? '★' : '☆') + '</button>' +
-      '<button class="iconbtn nope' + (ex ? ' on' : '') + '" data-a="exToggle" data-id="' + f.id + '" aria-label="Exclure">🚫</button></div>';
+      '<button class="iconbtn" data-a="editFood" data-id="' + f.id + '" aria-label="Modifier">' + Ic('pencil') + '</button>' +
+      '<button class="iconbtn star' + (fv ? ' on' : '') + '" data-a="favToggle" data-id="' + f.id + '" aria-label="Favori">' + Ic('star') + '</button>' +
+      '<button class="iconbtn nope' + (ex ? ' on' : '') + '" data-a="exToggle" data-id="' + f.id + '" aria-label="Exclure">' + Ic('ban') + '</button></div>';
   }
   function foodsListHtml(q) {
     var qn = norm(q || '').trim(), h = '';
@@ -221,13 +222,13 @@
     var favs = S.foods.filter(function (f) { return S.prefs.fav[f.id]; }).sort(byName);
     var exs = S.foods.filter(function (f) { return S.prefs.ex[f.id]; }).sort(byName);
     var cus = S.foods.filter(function (f) { return f.cu; }).sort(byName);
-    h += '<h2>★ Favoris (' + favs.length + ')</h2>' + (favs.length ? '<div class="card" style="padding:4px 14px">' + favs.map(frow).join('') + '</div>' : '<div class="card muted small">Aucun favori pour l’instant. Cherchez un aliment ci-dessus et touchez ☆ : le plan de repas privilégiera vos favoris. Les aliments que vous ajoutez 3 fois deviennent favoris tout seuls.</div>');
-    if (exs.length) h += '<h2>🚫 Exclus (' + exs.length + ')</h2><div class="card" style="padding:4px 14px">' + exs.map(frow).join('') + '</div>';
+    h += '<h2>Favoris (' + favs.length + ')</h2>' + (favs.length ? '<div class="card" style="padding:4px 14px">' + favs.map(frow).join('') + '</div>' : '<div class="card muted small">Aucun favori pour l’instant. Cherchez un aliment ci-dessus et touchez l’étoile : le plan de repas privilégiera vos favoris. Les aliments que vous ajoutez 3 fois deviennent favoris tout seuls.</div>');
+    if (exs.length) h += '<h2>Exclus (' + exs.length + ')</h2><div class="card" style="padding:4px 14px">' + exs.map(frow).join('') + '</div>';
     if (cus.length) h += '<h2>Mes aliments créés ou modifiés (' + cus.length + ')</h2><div class="card" style="padding:4px 14px">' + cus.map(frow).join('') + '</div>';
     return h;
   }
   V.foods = function () {
-    var h = back() + '<h1>Mes aliments</h1><p class="small muted">Base de ' + S.foods.length + ' aliments intégrée, valeurs pour 100 g. ★ = favori (le plan de repas les privilégie) · 🚫 = ne jamais proposer.</p>';
+    var h = back() + '<h1>Mes aliments</h1><p class="small muted">Base de ' + S.foods.length + ' aliments intégrée, valeurs pour 100 g. L’étoile marque un favori (le plan de repas le privilégie), l’icône d’interdiction exclut un aliment des propositions.</p>';
     h += '<div class="card"><h3>Préférences alimentaires</h3><p class="tiny muted">Les aliments qui ne conviennent pas ne sont jamais utilisés dans le plan de repas (ils restent cherchables).</p>' + dietChips(S.diet, 'dietToggle') + '</div>';
     h += '<div class="row mb"><input id="ffq" type="search" placeholder="Rechercher un aliment…" data-i="ffq" class="grow" autocomplete="off" value="' + esc(ui.ffq || '') + '"><button class="btn primary" data-a="newFood">+ Nouveau</button></div>';
     h += '<div id="fres">' + foodsListHtml(ui.ffq || '') + '</div>';
@@ -311,13 +312,13 @@
   V.recipes = function () {
     var rs = S.recipes, h = back() + '<h1>Mes repas</h1><p class="small muted">Vos repas habituels, ajoutables au journal en un geste (onglet « Repas » du bouton Ajouter). Ils peuvent aussi servir au plan de la semaine.</p>';
     h += '<button class="btn primary block mb" data-a="newRecipe">+ Nouveau repas</button>';
-    if (!rs.length) return h + '<div class="card center muted small">Aucun repas enregistré. Astuce : dans le journal, touchez « 💾 Enregistrer comme repas » sous un repas déjà noté.</div>';
+    if (!rs.length) return h + '<div class="card center muted small">Aucun repas enregistré. Astuce : dans le journal, touchez « Enregistrer comme repas » sous un repas déjà noté.</div>';
     rs.forEach(function (r) {
       var t = App.recipeTotals(r), ok = r.items.every(function (it) { return it.id && P.foodById(S, it.id); });
-      h += '<div class="card"><div class="row between"><b>🍱 ' + esc(r.n) + '</b><span class="tag gray">' + RSLOT[r.slot] + '</span></div>' +
+      h += '<div class="card"><div class="row between"><b>' + esc(r.n) + '</b><span class="tag gray">' + RSLOT[r.slot] + '</span></div>' +
         '<div class="small muted mt-s">' + esc(r.items.map(function (it) { var f = it.id ? P.foodById(S, it.id) : null; return it.id ? (f ? f.n.replace(/ \(.*\)/, '') + ' ' + it.g + ' g' : '?') : it.n; }).join(' · ')) + '</div>' +
         '<div class="num small mt-s"><b>' + fr(t.k) + '</b> kcal · P ' + fr(t.p) + ' · G ' + fr(t.c) + ' · L ' + fr(t.f) + '</div>' +
-        '<div class="row between mt"><label class="check' + (r.plan && ok ? ' on' : '') + '" data-a="rPlanList" data-id="' + r.id + '" style="border:0;padding:0"><span class="box">✓</span><div class="grow small">Utiliser dans le plan' + (ok ? '' : ' <span class="tiny muted">(impossible : saisie manuelle)</span>') + '</div></label><button class="btn small" data-a="editRecipe" data-id="' + r.id + '">Modifier</button></div></div>';
+        '<div class="row between mt"><label class="check' + (r.plan && ok ? ' on' : '') + '" data-a="rPlanList" data-id="' + r.id + '" style="border:0;padding:0"><span class="box">' + Ic('check') + '</span><div class="grow small">Utiliser dans le plan' + (ok ? '' : ' <span class="tiny muted">(impossible : saisie manuelle)</span>') + '</div></label><button class="btn small" data-a="editRecipe" data-id="' + r.id + '">Modifier</button></div></div>';
     });
     return h;
   };
@@ -335,10 +336,10 @@
     if (!d.items.length) return '<p class="small muted center" style="padding:8px 0">Aucun aliment. Ajoutez-en ci-dessous.</p>';
     return d.items.map(function (it, i) {
       var f = it.id ? P.foodById(S, it.id) : null;
-      if (it.id && !f) return '<div class="item"><div class="grow muted">Aliment introuvable</div><button class="iconbtn" data-a="rDel" data-ix="' + i + '" aria-label="Retirer">✕</button></div>';
+      if (it.id && !f) return '<div class="item"><div class="grow muted">Aliment introuvable</div><button class="iconbtn" data-a="rDel" data-ix="' + i + '" aria-label="Retirer">' + Ic('x') + '</button></div>';
       return '<div class="item"><div class="grow">' + esc(it.id ? f.n : it.n) + (it.id ? '' : '<div class="tiny muted num">' + fr(it.k) + ' kcal (saisie manuelle)</div>') + '</div>' +
         (it.id ? '<input class="rgi" type="text" inputmode="decimal" value="' + it.g + '" data-i="rg" data-ix="' + i + '" style="width:70px;text-align:center"><span class="muted small">g</span>' : '') +
-        '<button class="iconbtn" data-a="rDel" data-ix="' + i + '" aria-label="Retirer">✕</button></div>';
+        '<button class="iconbtn" data-a="rDel" data-ix="' + i + '" aria-label="Retirer">' + Ic('x') + '</button></div>';
     }).join('');
   }
   function rTotText(d) { var t = App.recipeTotals(d); return fr(t.k) + ' kcal · P ' + fr(t.p) + ' g · G ' + fr(t.c) + ' g · L ' + fr(t.f) + ' g'; }
@@ -464,7 +465,7 @@
           return '<div class="item"><div class="grow"><b>' + esc(dlabel(d)) + '</b><div class="tiny muted num">' + SITES.filter(function (x) { return S.body[d][x[0]]; }).map(function (x) {
             var v = S.body[d][x[0]], pv = null; for (var j = dates.indexOf(d) - 1; j >= 0; j--) if (S.body[dates[j]][x[0]]) { pv = S.body[dates[j]][x[0]]; break; }
             return x[1] + ' ' + fr(v, 1) + (pv != null ? ' (' + (v - pv >= 0 ? '+' : '') + fr(v - pv, 1) + ')' : '');
-          }).join(' · ') + '</div></div><button class="iconbtn" data-a="delMeas" data-d="' + d + '" aria-label="Supprimer">✕</button></div>';
+          }).join(' · ') + '</div></div><button class="iconbtn" data-a="delMeas" data-d="' + d + '" aria-label="Supprimer">' + Ic('x') + '</button></div>';
         }).join('') + '</div>';
       }
       h += '<div class="card flat"><h3>Pourquoi mesurer ?</h3><p class="small muted">Le poids seul ne dit pas où vous gagnez ou perdez. Une taille qui baisse avec un poids stable, ou des bras et cuisses qui montent en prise de masse, confirment que le travail paie. Comparez des tendances sur 3 à 4 semaines, pas d’un jour à l’autre.</p></div>';
@@ -472,14 +473,14 @@
       loadPhotos();
       var pose = ui.pose || 'face';
       h += '<div class="card"><h3>Photo de progression</h3><p class="tiny muted">Stockée uniquement sur cet appareil, jamais envoyée. Même lumière, même distance, même pose à chaque fois.</p><div class="row wrap gap-s mb">' + POSES.map(function (x) { return '<button class="chip' + (pose === x[0] ? ' on' : '') + '" data-a="bPose" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="grid2"><label class="btn block" style="text-align:center">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" data-c="photoIn" style="display:none"></label><label class="btn block" style="text-align:center">🖼️ Photothèque<input type="file" accept="image/*" data-c="photoIn" style="display:none"></label></div></div>';
+        '<div class="grid2"><label class="btn block" style="text-align:center">' + Ic('camera') + 'Prendre une photo<input type="file" accept="image/*" capture="environment" data-c="photoIn" style="display:none"></label><label class="btn block" style="text-align:center">' + Ic('image') + 'Photothèque<input type="file" accept="image/*" data-c="photoIn" style="display:none"></label></div></div>';
       var ph = ui.photos;
       if (!ph) h += '<p class="muted small center">Chargement…</p>';
       else if (ui.photoErr) h += '<div class="banner warn"><div class="grow">Le stockage des photos n’est pas disponible sur ce navigateur.</div></div>';
       else if (!ph.length) h += '<div class="card center muted small">Aucune photo pour l’instant.</div>';
       else {
         var cnt = ph.filter(function (p) { return p.pose === pose; }).length;
-        if (cnt >= 2) h += '<button class="btn block mb" data-a="cmpPhotos">↔ Comparer la première et la dernière (' + POSES.filter(function (x) { return x[0] === pose; })[0][1].toLowerCase() + ')</button>';
+        if (cnt >= 2) h += '<button class="btn block mb" data-a="cmpPhotos">Comparer la première et la dernière (' + POSES.filter(function (x) { return x[0] === pose; })[0][1].toLowerCase() + ')</button>';
         var byDate = {}; ph.forEach(function (p) { (byDate[p.date] = byDate[p.date] || []).push(p); });
         Object.keys(byDate).sort().reverse().forEach(function (d) {
           h += '<h2>' + esc(dlabel(d)) + '</h2><div class="pgrid">' + byDate[d].map(function (p) { return '<div class="pth" data-a="viewPhoto" data-id="' + p.id + '"><img src="' + p.data + '" alt="" loading="lazy"><span>' + POSES.filter(function (x) { return x[0] === p.pose; })[0][1] + '</span></div>'; }).join('') + '</div>';
@@ -559,8 +560,8 @@
       '<div class="small muted" id="gkg">≈ ' + fr(p.pG / W, 2) + ' g/kg de protéines · ' + fr(p.fG / W, 2) + ' g/kg de lipides (poids de tendance : ' + fr(W, 1) + ' kg)</div>' +
       '<button class="btn small mt" data-a="recalcMacros">Recalculer : 2,2 g/kg · 0,8 g/kg</button></div>';
     h += '<div class="card"><h3>Application</h3><div class="mb"><span class="small muted">Thème</span>' + seg('theme', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], S.settings.theme) + '</div>' +
-      '<label class="check' + (S.settings.auto ? ' on' : '') + '" data-a="toggleAuto" style="border:0"><span class="box">✓</span><div class="grow">Ajustement automatique chaque semaine<div class="tiny muted">Sinon, vous validez le bilan à la main.</div></div></label>' +
-      '<label class="check' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemind" style="border:0"><span class="box">✓</span><div class="grow">Rappel mesures et photo (dans l’app)<div class="tiny muted">Un bandeau apparaît dans « Aujourd’hui » tous les ' + (S.settings.bodyEvery || 14) + ' jours. Pas de notification système : une app sans serveur ne peut pas en envoyer.</div></div></label></div>';
+      '<label class="check' + (S.settings.auto ? ' on' : '') + '" data-a="toggleAuto" style="border:0"><span class="box">' + Ic('check') + '</span><div class="grow">Ajustement automatique chaque semaine<div class="tiny muted">Sinon, vous validez le bilan à la main.</div></div></label>' +
+      '<label class="check' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemind" style="border:0"><span class="box">' + Ic('check') + '</span><div class="grow">Rappel mesures et photo (dans l’app)<div class="tiny muted">Un bandeau apparaît dans « Aujourd’hui » tous les ' + (S.settings.bodyEvery || 14) + ' jours. Pas de notification système : une app sans serveur ne peut pas en envoyer.</div></div></label></div>';
     h += '<button class="btn primary block" data-a="saveProfile">Enregistrer</button>';
     return h;
   };
@@ -700,8 +701,8 @@
     h += det('8. Mini-coupure', '<p>Phase courte (2 à 4 semaines) à environ 0,9 %/sem, plus serrée qu’une sèche classique, utile pour reprendre un peu de gras pendant une prise de masse. Les protéines restent hautes pour protéger le muscle. À la fin : retour au maintien, ou récupération progressive. Au-delà de 4 semaines, mieux vaut une vraie sèche.</p>');
     h += det('9. Pause (diet break)', '<p>1 à 2 semaines aux calories d’entretien au milieu d’une sèche longue. L’app la propose après ~10 semaines de déficit continu. Les études sur les pauses sont encore peu nombreuses et mitigées : le bénéfice le mieux établi est la tenue psychologique.</p>');
     h += det('10. Récupération après une sèche', '<p>Plutôt qu’un retour brutal, les calories remontent de +100 à +200 kcal par semaine (via les glucides) jusqu’au maintien (ou léger surplus). Si la tendance monte à plus de 0,35 %/sem, la montée est suspendue. Les 0,5 à 1,5 premiers kilos pris sont surtout de l’eau et du glycogène qui se reconstituent : c’est normal et sain.</p>');
-    h += det('11. Plan de repas et courses', '<p>Pour chaque repas, l’application choisit une source de protéines, un féculent, des légumes et, si besoin, un peu de lipides, puis calcule les grammes pour atteindre les macros du repas. Les quantités sont arrondies, puis les féculents sont réajustés pour coller aux calories du jour. La liste de courses additionne les quantités de la semaine, regroupées par rayon.</p><p>Les aliments viennent de la base intégrée : vos <b>favoris ★</b> passent en premier (si vous en avez au moins 4 pour un rôle, seuls eux sont utilisés), sinon l’application complète avec des aliments courants. Les aliments <b>exclus 🚫</b> et ceux qui ne respectent pas vos <b>préférences</b> (végétarien, sans lactose…) ne sont jamais proposés.</p>');
-    h += det('12. Base d’aliments, favoris et repas enregistrés', '<p>La base intègre plus de 300 aliments (valeurs moyennes pour 100 g, ordre de grandeur des tables Ciqual/ANSES et USDA : elles varient selon les marques et la cuisson). Une valeur ne vous convient pas ? Ouvrez l’aliment (Plus › Mes aliments, ✎) et corrigez-la ; vous pouvez revenir à l’original. Vous pouvez aussi créer vos aliments ou scanner un code-barres.</p><p><b>Favoris</b> : touchez ★ à côté d’un aliment. Un aliment que vous ajoutez 3 fois à votre journal devient favori tout seul. <b>Exclus</b> : 🚫 pour ne plus jamais le voir dans les propositions du plan.</p><p><b>Mes repas</b> : enregistrez un repas habituel (« 💾 Enregistrer comme repas » sous un repas du journal) puis ajoutez-le en un geste, avec un multiplicateur de portion. Activez « Utiliser dans le plan » pour qu’il apparaisse dans la semaine, quantités adaptées à vos objectifs. <b>Plans enregistrés</b> : dans l’onglet Repas, enregistrez le plan de la semaine et réappliquez-le plus tard.</p>');
+    h += det('11. Plan de repas et courses', '<p>Pour chaque repas, l’application choisit une source de protéines, un féculent, des légumes et, si besoin, un peu de lipides, puis calcule les grammes pour atteindre les macros du repas. Les quantités sont arrondies, puis les féculents sont réajustés pour coller aux calories du jour. La liste de courses additionne les quantités de la semaine, regroupées par rayon.</p><p>Les aliments viennent de la base intégrée : vos <b>favoris</b> (l’étoile) passent en premier (si vous en avez au moins 4 pour un rôle, seuls eux sont utilisés), sinon l’application complète avec des aliments courants. Les aliments <b>exclus</b> et ceux qui ne respectent pas vos <b>préférences</b> (végétarien, sans lactose…) ne sont jamais proposés.</p>');
+    h += det('12. Base d’aliments, favoris et repas enregistrés', '<p>La base intègre plus de 300 aliments (valeurs moyennes pour 100 g, ordre de grandeur des tables Ciqual/ANSES et USDA : elles varient selon les marques et la cuisson). Une valeur ne vous convient pas ? Ouvrez l’aliment (Plus › Mes aliments, bouton Modifier) et corrigez-la ; vous pouvez revenir à l’original. Vous pouvez aussi créer vos aliments ou scanner un code-barres.</p><p><b>Favoris</b> : touchez l’étoile à côté d’un aliment. Un aliment que vous ajoutez 3 fois à votre journal devient favori tout seul. <b>Exclus</b> : l’icône d’interdiction pour ne plus jamais le voir dans les propositions du plan.</p><p><b>Mes repas</b> : enregistrez un repas habituel (« Enregistrer comme repas » sous un repas du journal) puis ajoutez-le en un geste, avec un multiplicateur de portion. Activez « Utiliser dans le plan » pour qu’il apparaisse dans la semaine, quantités adaptées à vos objectifs. <b>Plans enregistrés</b> : dans l’onglet Repas, enregistrez le plan de la semaine et réappliquez-le plus tard.</p>');
     h += det('13. Micronutriments, mesures, photos et pas', '<p><b>Micronutriments</b> : chaque aliment de la base porte des valeurs pour 11 éléments (fibres, sodium, calcium, fer, magnésium, potassium, zinc, vitamines C, D, B12 et A). Le journal les additionne ; le détail s’ouvre depuis « Aujourd’hui ». Ce sont des <b>moyennes par aliment</b> (ordre de grandeur) : fiez-vous aux tendances sur plusieurs jours. Les repères sont ceux d’un adulte (ANSES/EFSA) ; le sodium est une <b>limite</b> (≈ 6 g de sel). Les lignes sans données (saisie rapide, resto) ne sont pas comptées : le total est alors un minimum.</p><p><b>Mesures et photos</b> : la balance ne montre pas où le corps change. Mesurez au même endroit, dans les mêmes conditions, toutes les 2 à 4 semaines ; comparez des tendances. Les photos restent sur votre téléphone.</p><p><b>Pas</b> : saisis à la main (une app web ne peut pas lire Santé). Ils n’ajustent pas vos objectifs, ils aident à repérer une baisse d’activité.</p>');
     h += det('14. Limites et sécurité', '<p>Cette application est un outil d’aide à la décision, <b>pas un avis médical</b>. Elle est destinée aux adultes en bonne santé. Ne l’utilisez pas pour perdre du poids si votre IMC est inférieur à 18,5, en cas d’antécédents de troubles alimentaires, de grossesse ou d’allaitement, ou de pathologie : demandez l’avis d’un professionnel de santé. Les valeurs nutritionnelles intégrées sont des moyennes ; modifiez-les selon vos emballages.</p>');
     h += det('15. Vos données', '<p>Aucun compte, aucun serveur : tout reste dans le stockage local de ce téléphone, même hors ligne. Exportez régulièrement une sauvegarde (Plus › Mes données). Sur iPhone, ouvrez l’app depuis l’écran d’accueil (Partager › Sur l’écran d’accueil).</p>');
@@ -723,8 +724,8 @@
     if (!o.d) o.d = { sex: 'm', age: '', height: '', weight: '', activity: 1.55, bf: '', mode: 'cut', rate: 0.6, goal: '', diet: {} };
     var d = o.d;
     if (st === 0) {
-      h += '<h1>Bienvenue 👋</h1><p>CalTracker vous aide à <b>manger pour progresser</b> en musculation : objectifs calculés pour vous, ajustés chaque semaine d’après vos résultats réels.</p>' +
-        '<div class="card"><p>✔ Fonctionne <b>sans connexion</b>, sans compte</p><p>✔ Données <b>uniquement sur votre téléphone</b></p><p>✔ Protéines et lipides stables, glucides qui s’adaptent</p><p style="margin:0">✔ Plan de repas, courses, tendance de poids</p></div>' +
+      h += '<h1>Manger pour progresser</h1><p>CalTracker calcule vos objectifs pour la musculation et les ajuste chaque semaine d’après vos résultats réels.</p>' +
+        '<div class="card okcard"><p class="okl">' + Ic('check') + '<span>Fonctionne <b>sans connexion</b>, sans compte</span></p><p class="okl">' + Ic('check') + '<span>Données <b>uniquement sur votre téléphone</b></span></p><p class="okl">' + Ic('check') + '<span>Protéines et lipides stables, glucides qui s’adaptent</span></p><p class="okl">' + Ic('check') + '<span>Plan de repas, courses, tendance de poids</span></p></div>' +
         '<p class="small muted">Outil pour adultes en bonne santé, ne remplace pas un avis médical. Déconseillé en cas de troubles alimentaires, de grossesse ou de pathologie sans avis d’un professionnel.</p><button class="btn primary block" data-a="onbNext">Commencer</button>';
     } else if (st === 1) {
       h += '<h1>Votre profil</h1><div class="mb">' + seg('osex', [['m', 'Homme'], ['f', 'Femme']], d.sex) + '</div>' +
@@ -739,7 +740,7 @@
       if (d.mode !== 'maintain') h += '<div class="card mt"><div class="row between"><span class="small muted">Rythme de ' + (gain ? 'prise' : 'perte') + '</span><b id="lbl-orate" class="num">' + fr(d.rate, 2) + ' %/sem</b></div><input type="range" min="' + (gain ? 0.1 : 0.3) + '" max="' + (gain ? 0.5 : 1.0) + '" step="0.05" value="' + d.rate + '" data-i="orate"><div class="small muted" id="pv-orate">' + rateHint(d.rate, gain ? 'gain' : 'loss') + '</div><p class="tiny muted mt-s">' + (gain ? 'Conseillé : 0,25 %/sem.' : 'Conseillé : 0,5 à 0,75 %/sem.') + '</p></div>';
       h += '<label class="field mt"><span>Poids objectif (kg, option)</span><input id="og" type="text" inputmode="decimal" value="' + esc(d.goal) + '"></label><div class="grid2"><button class="btn" data-a="onbBack">Retour</button><button class="btn primary" data-a="onbNext">Suivant</button></div>';
     } else if (st === 3) {
-      h += '<h1>Vos préférences</h1><p class="small muted">Une seule question : y a-t-il des aliments que vous évitez ? Le plan de repas en tiendra compte. Plus besoin de cocher des aliments : la base en contient déjà plus de 300, et vous pourrez ajouter des favoris (★) ou en exclure (🚫) plus tard.</p>' +
+      h += '<h1>Vos préférences</h1><p class="small muted">Une seule question : y a-t-il des aliments que vous évitez ? Le plan de repas en tiendra compte. Plus besoin de cocher des aliments : la base en contient déjà plus de 300, et vous pourrez ajouter des favoris ou en exclure plus tard.</p>' +
         '<div class="card">' + dietChips(d.diet, 'onbDiet') + '<p class="tiny muted mt-s">Rien à cocher si vous mangez de tout.</p></div>' +
         '<div class="grid2 mt"><button class="btn" data-a="onbBack">Retour</button><button class="btn primary" data-a="onbNext">Suivant</button></div>';
     } else {
