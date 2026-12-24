@@ -58,6 +58,12 @@
     else document.documentElement.removeAttribute('data-theme');
   }
   var lastKey = null;
+  /* Largeur utile d'un graphique : le viewBox suit la carte, le texte garde donc sa vraie taille (mobile comme bureau) */
+  function chartW(full) {
+    var wide = window.innerWidth >= 1024, v = $('view'), vw = v ? v.clientWidth : window.innerWidth - (wide ? 232 : 0);
+    var inner = Math.min(vw - (wide ? 80 : 32), 1040), col = (wide && !full) ? (inner - 16) / 2 : inner;
+    return Math.max(280, Math.min(1000, Math.round(col - 34)));
+  }
   function render() {
     applyTheme();
     var root = $('app'); if (!root) return;
@@ -68,7 +74,7 @@
     else if (!S.onboarded) html = '<div id="view" class="onb">' + App.V.onb() + '</div>';
     else {
       var v = App.V[ui.tab === 'more' && ui.sub ? ui.sub : ui.tab]();
-      html = '<div id="view">' + v + '</div>' + tabbar();
+      html = '<div id="view" class="v-' + ui.tab + (ui.tab === 'more' && ui.sub ? ' sub' : '') + '">' + v + '</div>' + tabbar();
     }
     html += (ui.modal ? modalHtml() : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast) + '</div>' : '');
     var keepSheet = null;
@@ -88,6 +94,18 @@
     try { postRender(isNew); } catch (e) {}
   }
   App.render = render;
+  var rsT = null, lastIW = window.innerWidth;
+  window.addEventListener('resize', function () {
+    clearTimeout(rsT);
+    rsT = setTimeout(function () {
+      var w = window.innerWidth;
+      if (Math.abs(w - lastIW) < 40 && (w >= 1024) === (lastIW >= 1024)) return;
+      lastIW = w;
+      var a = document.activeElement;
+      if (ui.modal || ui.splash || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+      render();
+    }, 200);
+  });
 
   /* ---------- Animations ---------- */
   var lastModal = null, ringPrev = null, RD = 700, barsPrev = null, entPrev = null;
@@ -253,9 +271,17 @@
   }
 
   /* ---------- Vue : Aujourd'hui ---------- */
+  function ringTicks() {
+    var t = '<g class="ticks">', i, a, c, sn, major;
+    for (i = 0; i < 40; i++) {
+      a = i * Math.PI / 20; c = Math.cos(a); sn = Math.sin(a); major = i % 10 === 0;
+      t += '<line' + (major ? ' class="mj"' : '') + ' x1="' + (66 + c * 61).toFixed(2) + '" y1="' + (66 + sn * 61).toFixed(2) + '" x2="' + (66 + c * (major ? 65 : 63.6)).toFixed(2) + '" y2="' + (66 + sn * (major ? 65 : 63.6)).toFixed(2) + '"/>';
+    }
+    return t + '</g>';
+  }
   function ring(k, tk) {
     var R = 54, C = 2 * Math.PI * R, pct = Math.min(1, k / Math.max(1, tk)), over = k > tk * 1.05;
-    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' +
+    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' + ringTicks() +
       '<circle class="trk" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6"/>' +
       '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
       '<div class="c"><b class="num">' + fr(k) + '</b><span>kcal consommées</span></div></div>';
@@ -349,7 +375,7 @@
     });
     var oth = (L.e || []).filter(function (e) { return ids.indexOf(e.s) < 0; }).reduce(function (a, e) { return a + e.k; }, 0);
     if (oth) { cum += oth; pts.push({ l: 'Autres', v: cum, k: oth }); }
-    var W = 340, H = 150, pl = 6, pr = 6, pt = 14, pb = 26, mx = Math.max(cum, tg.kcal) * 1.05 || 1, n = pts.length;
+    var W = chartW(), H = 150, pl = 6, pr = 6, pt = 14, pb = 26, mx = Math.max(cum, tg.kcal) * 1.05 || 1, n = pts.length;
     var X = function (i) { return pl + (n > 1 ? i / (n - 1) : 0.5) * (W - pl - pr); }, Y = function (v) { return pt + (1 - v / mx) * (H - pt - pb); };
     var all = [{ l: '', v: 0 }].concat(pts), m = all.length;
     var XX = function (i) { return pl + i / (m - 1) * (W - pl - pr); };
@@ -418,8 +444,8 @@
     Object.keys(S.body).sort().forEach(function (x) { if (S.body[x].waist) wl0 = S.body[x].waist; });
     h += '<div class="card stats"><div class="tiles">' +
       '<div class="st"><b class="num">' + (stp ? fr(stp) : '—') + '</b><span>Pas</span></div>' +
-      '<button class="st" data-a="tab" data-t="weight"><b class="num">' + (cw ? fr(cw, 1) + ' kg' : '—') + '</b><span>Poids</span></button>' +
-      '<button class="st" data-a="goalert" data-go="body"><b class="num">' + (wl0 ? fr(wl0, 1) + ' cm' : '—') + '</b><span>Taille</span></button></div>' +
+      '<button class="st" data-a="tab" data-t="weight"><b class="num">' + (cw ? fr(cw, 1) + '<small> kg</small>' : '—') + '</b><span>Poids</span></button>' +
+      '<button class="st" data-a="goalert" data-go="body"><b class="num">' + (wl0 ? fr(wl0, 1) + '<small> cm</small>' : '—') + '</b><span>Taille</span></button></div>' +
       (stp ? '<div class="bar mt-s"><i style="width:' + Math.min(100, stp / sg * 100).toFixed(0) + '%;background:var(--accent)"></i></div><div class="tiny muted num mt-s">' + fr(stp) + ' / ' + fr(sg) + ' pas</div>' : '<div class="tiny muted mt-s">Objectif : ' + fr(sg) + ' pas</div>') +
       '<div class="row mt-s"><input id="tst" type="text" inputmode="numeric" placeholder="Pas du jour, ex. 7 500" value="' + (stp || '') + '" class="grow"><button class="btn" data-a="saveSteps">Enregistrer</button></div></div>';
     return h;
@@ -466,7 +492,7 @@
     var t0 = E.today(), from = range ? E.add(t0, -range) : '0000-00-00';
     var pts = ser.filter(function (p) { return p.d >= from; });
     if (pts.length < 2) pts = ser.slice(-2);
-    var W = 340, H = 200, pl = 36, pr = 8, pt = 10, pb = 24;
+    var W = chartW(true), H = W > 600 ? 240 : 200, pl = 36, pr = 8, pt = 10, pb = 24;
     var x0 = E.num(pts[0].d), x1 = Math.max(E.num(pts[pts.length - 1].d), x0 + 1);
     var vals = []; pts.forEach(function (p) { vals.push(p.w, p.t); });
     var gw = S.profile.goalWeight; if (gw && gw > 0) vals.push(gw);
@@ -479,6 +505,9 @@
       s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" /><text x="' + (pl - 6) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>';
     }
     if (gw) s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(gw).toFixed(1) + '" y2="' + Y(gw).toFixed(1) + '" class="goal"/>';
+    var area = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(p.t).toFixed(1); }).join('');
+    s += '<path class="tarea" d="' + area + 'L' + X(pts[pts.length - 1].d).toFixed(1) + ' ' + (H - pb) + 'L' + X(pts[0].d).toFixed(1) + ' ' + (H - pb) + 'Z"/>';
+    if (gw) s += '<text class="gl" x="' + (W - pr) + '" y="' + (Y(gw) - 5).toFixed(1) + '" text-anchor="end">Objectif ' + fr(gw, 1) + ' kg</text>';
     pts.forEach(function (p) { s += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.w).toFixed(1) + '" r="2.5" class="rawpt"/>'; });
     s += '<polyline class="tline" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' ') + '"/>';
     var lastP = pts[pts.length - 1];
@@ -519,7 +548,7 @@
     h += '</div>';
     if (!cur.n) return h + '<p class="muted small center" style="padding:22px 0">Aucun repas noté sur cette période.</p></div>';
     var mx = Math.max.apply(null, bars.map(function (b) { return b.v; }).concat([S.targets.kcal || 0])), top = Math.max(500, Math.ceil(mx / 500) * 500);
-    var W = 340, H = 132, pl = 30, pr = 4, pt = 8, pb = 22, bw = (W - pl - pr) / nb, sv = '<svg class="chart pbars" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Calories moyennes par période">';
+    var W = chartW(), H = 132, pl = 30, pr = 4, pt = 8, pb = 22, bw = (W - pl - pr) / nb, sv = '<svg class="chart pbars" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Calories moyennes par période">';
     var Y = function (v) { return pt + (1 - v / top) * (H - pt - pb); };
     for (i = 0; i <= 3; i++) { var gv = top * i / 3; sv += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(gv).toFixed(1) + '" y2="' + Y(gv).toFixed(1) + '"/><text x="' + (pl - 6) + '" y="' + (Y(gv) + 3).toFixed(1) + '" text-anchor="end">' + (gv >= 1000 ? fr(gv / 1000, gv % 1000 ? 1 : 0) + 'k' : fr(gv)) + '</text>'; }
     bars.forEach(function (b, j) {
@@ -543,7 +572,7 @@
     var cur = ser.length ? ser[ser.length - 1].t : null;
     var rg = ui.weightRange, tcur = cur, startT = rg ? E.trendAt(ser, E.add(t0, -rg)) : (ser.length ? ser[0].t : null), dlt = (tcur != null && startT != null) ? tcur - startT : null;
     h += '<div class="seg mb">' + [[7, '1S'], [30, '1M'], [90, '3M'], [365, '1A']].map(function (r) { return '<button class="' + (rg === r[0] ? 'on' : '') + '" data-a="wRange" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' + progressHtml(rg || 30);
-    h += '<div class="card chartcard"><div class="row between"><div><div class="small muted">Poids de tendance</div><div class="bigw num">' + (cur != null ? fr(cur, 1) : '—') + '<small> kg</small></div></div>' + (dlt != null && Math.abs(dlt) >= 0.05 ? '<span class="delta ' + (dlt < 0 ? 'dn' : 'up') + '">' + (dlt > 0 ? '+' : '−') + fr(Math.abs(dlt), 1) + ' kg sur la période</span>' : '') + '</div>' + chartSvg(ui.weightRange) +
+    h += '<div class="card chartcard wtcard"><div class="row between"><div><div class="small muted">Poids de tendance</div><div class="bigw num">' + (cur != null ? fr(cur, 1) : '—') + '<small> kg</small></div></div>' + (dlt != null && Math.abs(dlt) >= 0.05 ? '<span class="delta ' + (dlt < 0 ? 'dn' : 'up') + '">' + (dlt > 0 ? '+' : '−') + fr(Math.abs(dlt), 1) + ' kg sur la période</span>' : '') + '</div>' + chartSvg(ui.weightRange) +
       '<div class="legend mt-s"><span><i class="dot" style="background:var(--muted);opacity:.6"></i>Pesée du jour</span><span><i class="dot" style="background:var(--accent)"></i>Tendance (sans l’eau)</span>' + (S.profile.goalWeight ? '<span><i class="dot" style="background:var(--muted)"></i>Objectif</span>' : '') + '</div></div>';
     var sv = [], si, wl = null;
     for (si = 0; si < 7; si++) { var sx = S.steps[E.add(t0, -si)]; if (sx) sv.push(sx); }
