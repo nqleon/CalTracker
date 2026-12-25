@@ -25,12 +25,18 @@
 
   var commit = App.commit = function () { Store.save(S); render(); };
   var save = App.save = function () { Store.save(S); };
-  var toast = App.toast = function (msg) {
-    ui.toast = msg;
+  var buzz = App.buzz = function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {} };
+  var toast = App.toast = function (msg, undo) {
+    ui.toast = msg; ui.toastUndo = typeof undo === 'function' ? undo : null;
     var rt = document.getElementById('app');
-    if (rt) { var ot = rt.querySelector('.toast'); if (ot) ot.remove(); var nt = document.createElement('div'); nt.className = 'toast'; nt.textContent = msg; rt.appendChild(nt); } else render();
+    if (rt) {
+      var ot = rt.querySelector('.toast'); if (ot) ot.remove();
+      var nt = document.createElement('div'); nt.className = 'toast'; nt.appendChild(document.createTextNode(msg));
+      if (ui.toastUndo) { var ub = document.createElement('button'); ub.className = 'tundo'; ub.setAttribute('data-a', 'undo'); ub.textContent = 'Annuler'; nt.appendChild(ub); }
+      rt.appendChild(nt);
+    } else render();
     clearTimeout(App._tt);
-    App._tt = setTimeout(function () { ui.toast = null; var t = document.querySelector('.toast'); if (t) t.remove(); }, 2600);
+    App._tt = setTimeout(function () { ui.toast = null; ui.toastUndo = null; var t = document.querySelector('.toast'); if (t) t.remove(); }, undo ? 6000 : 2600);
   };
   var logOf = App.logOf = function (d, create) {
     if (!S.log[d]) { if (!create) return null; S.log[d] = { e: [] }; }
@@ -76,7 +82,7 @@
       var v = App.V[ui.tab === 'more' && ui.sub ? ui.sub : ui.tab]();
       html = '<div id="view" class="v-' + ui.tab + (ui.tab === 'more' && ui.sub ? ' sub' : '') + '">' + v + '</div>' + tabbar();
     }
-    html += (ui.modal ? modalHtml() : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast) + '</div>' : '');
+    html += (ui.modal ? modalHtml() : '') + (ui.toast ? '<div class="toast">' + esc(ui.toast) + (ui.toastUndo ? '<button class="tundo" data-a="undo">Annuler</button>' : '') + '</div>' : '');
     var keepSheet = null;
     if (ui.modal && document.querySelector('.sheet')) keepSheet = document.querySelector('.sheet').scrollTop;
     root.innerHTML = html;
@@ -446,24 +452,33 @@
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%;background:' + color + '"></i></div></div>';
   }
 
-  function alertsHtml() {
-    var list = E.alerts(S, E.today()).filter(function (a) { return !ui.dismissed[a.id]; }).slice(0, 2);
-    var out = list.map(function (a) {
-      var go = a.go ? '<button class="btn small" data-a="goalert" data-go="' + a.go + '">Voir</button>' : '';
-      return '<div class="banner' + (a.lvl === 'warn' ? ' warn' : '') + '"><div class="grow">' + esc(a.text) + '</div>' + go + '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + a.id + '" aria-label="Fermer">' + ICON.x + '</button></div>';
-    }).join('');
-    if (E.checkinDue(S, E.today()) && !S.settings.auto && S.onboarded) out = '<div class="banner"><div class="grow">Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.</div><button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button></div>' + out;
-    return out;
+  /* Un seul bandeau à la fois, le plus utile d'abord : bilan, alerte, mesures, eau. Fermer le bandeau fait apparaître le suivant. */
+  function oneBanner(d, t0) {
+    if (!S.onboarded) return '';
+    var mk = function (txt, btn, id, warn) {
+      return '<div class="banner' + (warn ? ' warn' : '') + '"><div class="grow">' + txt + '</div>' + btn +
+        (id ? '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + id + '" aria-label="Fermer">' + ICON.x + '</button>' : '') + '</div>';
+    };
+    if (E.checkinDue(S, t0) && !S.settings.auto) return mk('Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.', '<button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button>', null, false);
+    var list = E.alerts(S, t0).filter(function (a) { return !ui.dismissed[a.id]; });
+    list.sort(function (a, b) { return (b.lvl === 'warn' ? 1 : 0) - (a.lvl === 'warn' ? 1 : 0); });
+    if (list.length) {
+      var a = list[0];
+      return mk(esc(a.text), a.go ? '<button class="btn small" data-a="goalert" data-go="' + a.go + '">Voir</button>' : '', a.id, a.lvl === 'warn');
+    }
+    if (d !== t0) return '';
+    if (S.settings.remind !== false) {
+      var lm = Object.keys(S.body).sort().pop(), ds = lm ? Math.round((E.num(t0) - E.num(lm))) : 999, ev = S.settings.bodyEvery || 14;
+      if (ds >= ev && !ui.dismissed.body) return mk(lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos premières mesures', '<button class="btn small" data-a="goalert" data-go="body">Ouvrir</button>', 'body', false);
+    }
+    if (new Date().getHours() >= 15 && waterTotal(d) < waterGoal() * 0.5 && !ui.dismissed.water) return mk('Eau : ' + fL(waterTotal(d)) + ' / ' + fL(waterGoal()) + ' L, pensez à boire', '<button class="btn small" data-a="wQuick">+ 250 ml</button>', 'water', false);
+    return '';
   }
 
   App.V.today = function () {
     var d = ui.date, t0 = E.today(), tg = E.dayTarget(S, d), tot = E.dayTotals(S, d), L = logOf(d) || { e: [] };
     var h = helloHtml() + dateBar(d);
-    h += alertsHtml();
-    if (d === t0 && S.settings.remind !== false) {
-      var lm = Object.keys(S.body).sort().pop(), ds = lm ? Math.round((E.num(t0) - E.num(lm))) : 999, ev = S.settings.bodyEvery || 14;
-      if (ds >= ev && S.onboarded && !ui.dismissed.body) h += '<div class="banner"><div class="grow">' + (lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos premières mesures') + '</div><button class="btn small" data-a="goalert" data-go="body">Ouvrir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="body" aria-label="Fermer">' + ICON.x + '</button></div>';
-    }
+    h += oneBanner(d, t0);
     // type de jour
     var tags = '<span class="tag' + (tg.type === 'refeed' ? ' warn' : '') + '">' + TYPES[tg.type] + '</span>';
     if (L.resto) tags += ' <span class="tag gray">Restaurant</span>';
@@ -473,7 +488,7 @@
     h += '<div class="row between mb"><div class="row wrap gap-s">' + tags + '</div><button class="btn small" data-a="openDay">Type de jour</button></div>';
     // poids du jour
     if (!S.weights[d] && d <= t0) {
-      h += '<div class="card"><h3>Poids du jour</h3><p class="muted small">À jeun, après les toilettes, idéalement chaque matin.</p><div class="row"><input id="tw" type="text" inputmode="decimal" placeholder="ex. 80,4" style="max-width:140px"><span class="muted">kg</span><button class="btn primary" data-a="saveTodayWeight">Enregistrer</button></div></div>';
+      h += '<div class="card wtd"><div class="row"><b class="grow">Poids du jour</b><input id="tw" type="text" inputmode="decimal" placeholder="80,4" aria-label="Poids du jour en kilogrammes"><span class="muted">kg</span><button class="btn primary" data-a="saveTodayWeight">OK</button></div></div>';
     }
     // anneau + macros
     var rem = tg.kcal - tot.k;
@@ -482,28 +497,31 @@
       '<div class="tiny muted mt-s">Objectif ' + fr(tg.kcal) + ' kcal · Reste : ' + fr(Math.max(0, tg.p - tot.p)) + ' g P · ' + fr(Math.max(0, tg.c - tot.c)) + ' g G · ' + fr(Math.max(0, tg.f - tot.f)) + ' g L</div></div>' +
       '<div class="mcards">' + macroCard('Protéines', 'var(--pc)', tot.p, tg.p) + macroCard('Glucides', 'var(--cc)', tot.c, tg.c) + macroCard('Lipides', 'var(--fc)', tot.f, tg.f) + '</div>' +
       waterCard(d);
-    if (d === t0 && S.onboarded && new Date().getHours() >= 15 && waterTotal(d) < waterGoal() * 0.5 && !ui.dismissed.water) h += '<div class="banner"><div class="grow">Eau : ' + fL(waterTotal(d)) + ' / ' + fL(waterGoal()) + ' L, pensez à boire</div><button class="btn small" data-a="wQuick">+ 250 ml</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="water" aria-label="Fermer">' + ICON.x + '</button></div>';
-    if ((L.e || []).length) h += '<div class="card chartcard"><div class="row between"><b>Calories du jour</b><span class="tiny muted">cumul repas après repas</span></div>' + dayChart(L, tg) + '</div>';
+    var det = '';
+    if ((L.e || []).length) det += '<div class="card chartcard"><div class="row between"><b>Calories du jour</b><span class="tiny muted">cumul repas après repas</span></div>' + dayChart(L, tg) + '</div>';
     // micronutriments + pas
     var md = microDay(d), mtg = microTargets();
-    if (md.n) h += '<div class="card"><div class="row between mb"><b>Fibres et sodium</b><button class="btn small soft" data-a="openMicro">Tous les micronutriments</button></div>' + mBar(0, md.t[0], mtg[0]) + mBar(1, md.t[1], mtg[1]) + '</div>';
+    if (md.n) det += '<div class="card"><div class="row between mb"><b>Fibres et sodium</b><button class="btn small soft" data-a="openMicro">Tous les micronutriments</button></div>' + mBar(0, md.t[0], mtg[0]) + mBar(1, md.t[1], mtg[1]) + '</div>';
     var stp = S.steps[d] || 0, sg = S.profile.stepGoal || 8000;
     var tser = E.trendSeries(S.weights), cw = tser.length ? tser[tser.length - 1].t : null, wl0 = null;
     Object.keys(S.body).sort().forEach(function (x) { if (S.body[x].waist) wl0 = S.body[x].waist; });
-    h += '<div class="card stats"><div class="tiles">' +
+    det += '<div class="card stats"><div class="tiles">' +
       '<div class="st"><b class="num">' + (stp ? fr(stp) : '—') + '</b><span>Pas</span></div>' +
       '<button class="st" data-a="tab" data-t="weight"><b class="num">' + (cw ? fr(cw, 1) + '<small> kg</small>' : '—') + '</b><span>Poids</span></button>' +
       '<button class="st" data-a="goalert" data-go="body"><b class="num">' + (wl0 ? fr(wl0, 1) + '<small> cm</small>' : '—') + '</b><span>Taille</span></button></div>' +
       (stp ? '<div class="bar mt-s"><i style="width:' + Math.min(100, stp / sg * 100).toFixed(0) + '%;background:var(--accent)"></i></div><div class="tiny muted num mt-s">' + fr(stp) + ' / ' + fr(sg) + ' pas</div>' : '<div class="tiny muted mt-s">Objectif : ' + fr(sg) + ' pas</div>') +
       '<div class="row mt-s"><input id="tst" type="text" inputmode="numeric" placeholder="Pas du jour, ex. 7 500" value="' + (stp || '') + '" class="grow"><button class="btn" data-a="saveSteps">Enregistrer</button></div></div>';
+    var more = !!S.settings.homeMore, sum = [stp ? fr(stp) + ' pas' : '', cw ? fr(cw, 1) + ' kg' : ''].filter(Boolean).join(' · ');
+    h += '<button class="dmore' + (more ? ' on' : '') + '" data-a="toggleDetails" aria-expanded="' + (more ? 'true' : 'false') + '"><span class="dl">Détails du jour</span><span class="ds num">' + sum + '</span><span class="go dc">' + ICON.chev + '</span></button>' + (more ? '<div class="dbody">' + det + '</div>' : '');
     return h;
   };
+  App.A.toggleDetails = function () { S.settings.homeMore = !S.settings.homeMore; commit(); };
 
   /* ---------- Vue : Repas (journal alimentaire) ---------- */
   function journalResults(q) {
     if (!norm(q || '').trim()) return '';
     var list = searchFoods(q).slice(0, 30);
-    if (!list.length) return '<p class="muted small center" style="padding:12px 0">Aucun résultat. Essayez un autre mot ou utilisez le bouton + (scan, saisie rapide).</p>';
+    if (!list.length) return '<p class="muted small center" style="padding:12px 0">Aucun résultat. Essayez un autre mot ou utilisez le bouton + (scan, saisie rapide).</p><button class="btn block" data-a="createFromSearch" data-q="' + esc(q.trim().slice(0, 60)) + '">Créer « ' + esc(q.trim().slice(0, 40)) + ' »</button>';
     return '<div class="jresults">' + list.map(function (f) {
       return '<div class="foodpick" data-a="jPick" data-id="' + f.id + '"><div class="grow">' + esc(f.n) + '<div class="tiny muted num">' + foodMeta(f) + '</div></div><span class="plus">' + ICON.add + '</span></div>';
     }).join('') + '</div>';
@@ -694,7 +712,7 @@
     var qn = norm(q || '').trim(), list, out = '';
     if (qn) {
       list = searchFoods(q).slice(0, 60);
-      if (!list.length) return '<p class="muted small center" style="padding:16px 0">Aucun résultat. Essayez un autre mot, ou la saisie rapide / le scan.</p>';
+      if (!list.length) return '<p class="muted small center" style="padding:16px 0">Aucun résultat. Essayez un autre mot, ou la saisie rapide / le scan.</p><button class="btn block" data-a="createFromSearch" data-q="' + esc(q.trim().slice(0, 60)) + '">Créer « ' + esc(q.trim().slice(0, 40)) + ' »</button>';
       return list.map(function (f) { return foodRow(f); }).join('') + (list.length >= 60 ? '<p class="tiny muted center">Affinez la recherche pour voir plus de résultats.</p>' : '');
     }
     if (m.tab === 'meals') {
@@ -715,13 +733,35 @@
       var nm = (window.SECTIONS.filter(function (x) { return x[0] === m.cat; })[0] || ['', ''])[1];
       return '<button class="back" data-a="addCat" data-v="">' + ICON.left + 'Rayons</button><h3>' + esc(nm) + '</h3>' + searchFoods('', { cat: m.cat }).sort(function (a, b) { return a.n.localeCompare(b.n, 'fr'); }).map(function (f) { return foodRow(f); }).join('');
     }
-    // Favoris : récents d'abord, puis favoris
+    // Favoris : habitudes de ce repas, idées protéines, récents, puis favoris (chaque aliment n'apparaît qu'une fois)
     var rec = S.recents.map(function (id) { return P.foodById(S, id); }).filter(function (f) { return f && !excl(f); });
     var favs = S.foods.filter(function (f) { return fav(f) && rec.indexOf(f) < 0 && !excl(f); }).sort(function (a, b) { return a.n.localeCompare(b.n, 'fr'); });
-    if (!rec.length && !favs.length) return '<p class="muted small center" style="padding:16px 0">Pas encore de favoris. Cherchez un aliment ci-dessus ou dans « Tous » et touchez l’étoile pour l’ajouter ici. Vos aliments les plus utilisés deviennent favoris automatiquement.</p>';
-    if (rec.length) out += '<div class="small muted mb">Récents</div>' + rec.map(function (f) { return foodRow(f); }).join('');
+    var shown = {}, take = function (list) { return list.filter(function (f) { if (shown[f.id]) return false; shown[f.id] = 1; return true; }); };
+    var hab = take(habitsOf(m.slot)), ptip = '';
+    if (m.date) {
+      var rp = E.dayTarget(S, m.date).p - E.dayTotals(S, m.date).p;
+      if (rp >= 25) {
+        var pool = rec.concat(favs).filter(function (f) { return f.p >= 9 && f.k > 0 && f.p * 4 / f.k >= 0.35; });
+        pool = pool.filter(function (f) { return !shown[f.id]; }).slice(0, 3);
+        pool.forEach(function (f) { shown[f.id] = 1; });
+        if (pool.length) ptip = '<div class="small muted mb mt">Pour vos protéines · reste ' + fr(rp) + ' g</div>' + pool.map(function (f) { return foodRow(f); }).join('');
+      }
+    }
+    rec = rec.filter(function (f) { if (shown[f.id]) return false; shown[f.id] = 1; return true; });
+    favs = favs.filter(function (f) { if (shown[f.id]) return false; shown[f.id] = 1; return true; });
+    if (!rec.length && !favs.length && !hab.length && !ptip) return '<p class="muted small center" style="padding:16px 0">Pas encore de favoris. Cherchez un aliment ci-dessus ou dans « Tous » et touchez l’étoile pour l’ajouter ici. Vos aliments les plus utilisés deviennent favoris automatiquement.</p>';
+    if (hab.length) out += '<div class="small muted mb">Vos habitudes à ce repas</div>' + hab.map(function (f) { return foodRow(f); }).join('');
+    out += ptip;
+    if (rec.length) out += '<div class="small muted mb' + (out ? ' mt' : '') + '">Récents</div>' + rec.map(function (f) { return foodRow(f); }).join('');
     if (favs.length) out += '<div class="small muted mb mt">Favoris</div>' + favs.map(function (f) { return foodRow(f); }).join('');
     return out;
+  }
+  /* Aliments les plus souvent notés à ce repas sur les 45 derniers jours (au moins 2 fois) */
+  function habitsOf(slot) {
+    var cnt = {}, t0 = E.today(), i;
+    for (i = 0; i < 45; i++) { var L = S.log[E.add(t0, -i)]; if (L && L.e) L.e.forEach(function (e) { if (e.s === slot && e.id) cnt[e.id] = (cnt[e.id] || 0) + 1; }); }
+    return Object.keys(cnt).filter(function (id) { return cnt[id] >= 2; }).sort(function (a, b) { return cnt[b] - cnt[a]; })
+      .map(function (id) { return P.foodById(S, id); }).filter(function (f) { return f && !excl(f); }).slice(0, 4);
   }
   /* ---------- Fiche aliment & portions en unités ---------- */
   function unitsOf(f) { return window.Portions ? window.Portions.of(f) : []; }
@@ -889,7 +929,7 @@
     return h;
   };
   A.openWater = function (el, e) { openModal({ t: 'water', date: (ui.modal && ui.modal.date) || ui.date }); };
-  A.wQuick = function (el, e) { if (e) e.stopPropagation(); if (addWater(250, ui.date)) { commit(); toast('+ 250 ml d’eau'); } };
+  A.wQuick = function (el, e) { if (e) e.stopPropagation(); if (addWater(250, ui.date)) { commit(); buzz(); toast('+ 250 ml d’eau'); } };
   A.wAdd = function (el) { var ml = +el.dataset.v; if (addWater(ml, ui.modal.date)) { ui.modalKeep = true; commit(); toast('+ ' + ml + ' ml d’eau'); } };
   A.wAddCustom = function () { var v = parseNum($('wc').value); if (addWater(v, ui.modal.date)) { ui.modalKeep = true; commit(); toast('+ ' + Math.round(v) + ' ml d’eau'); } };
   A.wEdit = function (el) { var i = +el.dataset.i; ui.modal.wedit = i >= 0 ? i : null; ui.modalKeep = true; render(); if (i >= 0) setTimeout(function () { var x = $('wev'); if (x) { x.focus(); x.select(); } }, 60); };
@@ -900,9 +940,10 @@
     m.wedit = null; ui.modalKeep = true; commit();
   };
   A.wDel = function (el) {
-    var m = ui.modal, L = waterList(m.date); L.splice(+el.dataset.i, 1);
-    if (!L.length) delete S.water[m.date];
+    var m = ui.modal, date = m.date, idx = +el.dataset.i, L = waterList(date), w = L.splice(idx, 1)[0];
+    if (!L.length) delete S.water[date];
     m.wedit = null; ui.modalKeep = true; commit();
+    if (w) toast('Boisson supprimée', function () { var L2 = waterList(date, true); L2.splice(Math.min(idx, L2.length), 0, w); ui.modalKeep = true; commit(); });
   };
   A.wGoal = function () {
     var v = Math.round(parseNum($('wg').value));
@@ -946,7 +987,10 @@
   }
   A.saveTodayWeight = function () { if (saveWeightValue(ui.date, $('tw').value)) toast('Poids enregistré'); };
   A.saveWeight = function () { var d = $('wd').value || E.today(); if (saveWeightValue(d, $('wv').value)) toast('Poids enregistré'); };
-  A.delWeight = function (el) { delete S.weights[el.dataset.d]; commit(); };
+  A.delWeight = function (el) {
+    var d = el.dataset.d, v = S.weights[d]; delete S.weights[d]; commit();
+    if (v != null) toast('Pesée supprimée', function () { S.weights[d] = v; commit(); });
+  };
   A.wRange = function (el) { ui.weightRange = +el.dataset.v; render(); };
 
   A.openAdd = function (el) { openModal({ t: 'add', slot: el.dataset.slot, date: ui.date, tab: 'mine' }); };
@@ -997,7 +1041,7 @@
     S.prefs.last[f.id] = { g: g, u: un && c > 0 ? un.n : null, c: un && c > 0 ? c : null };
     pushRecent(f.id);
     var auto = noteUse(f.id);
-    ui.modal = null; commit(); toast('Ajouté : ' + f.n + (auto ? ' — ajouté aux favoris' : ''));
+    ui.modal = null; commit(); buzz(); toast('Ajouté : ' + f.n + (auto ? ' — ajouté aux favoris' : ''));
   };
   /* Favori automatique : à la 3e utilisation (une seule fois, jamais si exclu) */
   function noteUse(id) {
@@ -1049,7 +1093,16 @@
     ui.modal = null; commit(); toast('Ajouté');
   };
   A.editEntry = function (el) { openModal({ t: 'edit', date: ui.date, i: +el.dataset.i }); };
-  A.delEntry = function () { var m = ui.modal; logOf(m.date).e.splice(m.i, 1); ui.modal = null; commit(); };
+  A.delEntry = function () {
+    var m = ui.modal, date = m.date, idx = m.i, e = logOf(date).e.splice(idx, 1)[0];
+    ui.modal = null; commit();
+    if (e) toast('Aliment supprimé', function () { var L2 = logOf(date, true); L2.e.splice(Math.min(idx, L2.e.length), 0, e); commit(); });
+  };
+  A.undo = function () {
+    var f = ui.toastUndo; ui.toast = null; ui.toastUndo = null; clearTimeout(App._tt);
+    var t = document.querySelector('.toast'); if (t) t.remove();
+    if (f) { buzz(10); f(); }
+  };
   App.I.editu = function (el) {
     var m = ui.modal, e = (logOf(m.date) || { e: [] }).e[m.i], c = parseNum(el.value); if (!e || !e.u || !(c >= 0)) return;
     $('eg').value = Math.round(c * e.u.g * 10) / 10;
@@ -1115,6 +1168,34 @@
     commit();
   };
 
+
+  /* Glisser à gauche / à droite : jour suivant / précédent (Accueil et Repas) */
+  var swp = null;
+  document.addEventListener('touchstart', function (e) {
+    swp = null;
+    if (e.touches.length !== 1 || ui.modal || ui.splash || !S.onboarded || ui.sub || (ui.tab !== 'today' && ui.tab !== 'meals')) return;
+    var t = e.target, p = e.touches[0];
+    if (p.clientX < 28 || p.clientX > window.innerWidth - 28) return;
+    if (t && t.closest && t.closest('input, textarea, select, svg.scrubbable, .tabbar, .seg, .rchips')) return;
+    swp = { x: p.clientX, y: p.clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!swp) return;
+    var p = e.changedTouches[0], dx = p.clientX - swp.x, dy = p.clientY - swp.y, dt = Date.now() - swp.t; swp = null;
+    if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2.2 && dt < 650) { buzz(6); (dx < 0 ? A.nextDay : A.prevDay)(); }
+  }, { passive: true });
+  /* Clavier (ordinateur) : n = ajouter, ← → = changer de jour, / = rechercher, Échap = fermer */
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || ui.splash || !S.onboarded) return;
+    var a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
+    if (e.key === 'Escape') { if (ui.modal && ui.modal.t !== 'scan') { e.preventDefault(); closeModal(); } return; }
+    if (typing || ui.modal) return;
+    var main = !ui.sub && (ui.tab === 'today' || ui.tab === 'meals');
+    if (e.key === 'n' || e.key === '+') { e.preventDefault(); A.fab(); }
+    else if (e.key === 'ArrowLeft' && main) { e.preventDefault(); A.prevDay(); }
+    else if (e.key === 'ArrowRight' && main) { e.preventDefault(); A.nextDay(); }
+    else if (e.key === '/') { e.preventDefault(); ui.tab = 'meals'; ui.sub = null; render(); var q = $('jq'); if (q) q.focus(); }
+  });
 
   /* Délégation d'événements */
   document.addEventListener('click', function (e) {

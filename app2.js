@@ -246,9 +246,10 @@
     Store.save(S); App.refreshFoods();
   };
   A.newFood = function () { openFood(null); };
+  A.createFromSearch = function (el) { openFood(null, (el.dataset.q || '').trim()); };
   A.editFood = function (el) { openFood(el.dataset.id); };
-  function openFood(id) {
-    var f = id ? P.foodById(S, id) : { n: '', s: 'au', r: 'P', k: '', p: '', c: '', f: '', pg: 100, sl: 'm' };
+  function openFood(id, name) {
+    var f = id ? P.foodById(S, id) : { n: name || '', s: 'au', r: 'P', k: '', p: '', c: '', f: '', pg: 100, sl: 'm' };
     var copy = {}; Object.keys(f).forEach(function (k) { if (k !== '_n') copy[k] = f[k]; });
     if (f.mi) { copy.mi = f.mi.slice(); copy.fi = f.mi[0]; copy.na = f.mi[1]; }
     App.openModal({ t: 'food', id: id, f: copy });
@@ -391,8 +392,9 @@
     ui.modal = null; commit(); toast('Repas enregistré : ' + rec.n);
   };
   A.rDelete = function () {
-    if (!confirm('Supprimer ce repas enregistré ?')) return;
-    var id = ui.modal.id; S.recipes = S.recipes.filter(function (x) { return x.id !== id; }); ui.modal = null; commit();
+    var id = ui.modal.id, old = S.recipes.slice();
+    S.recipes = S.recipes.filter(function (x) { return x.id !== id; }); ui.modal = null; commit();
+    toast('Repas supprimé', function () { S.recipes = old; commit(); });
   };
 
   /* ---------- Plans enregistrés ---------- */
@@ -425,8 +427,9 @@
     S.grocery.checked = {}; ui.planDay = null; ui.modal = null; commit(); toast('Plan appliqué : ' + p.n);
   };
   A.delPlan = function (el) {
-    if (!confirm('Supprimer ce plan enregistré ?')) return;
+    var old = S.savedPlans.slice();
     S.savedPlans = S.savedPlans.filter(function (x) { return x.id !== el.dataset.id; }); ui.modalKeep = true; commit();
+    toast('Plan supprimé', function () { S.savedPlans = old; ui.modalKeep = true; commit(); });
   };
 
   /* ---------- Mesures, photos, pas ---------- */
@@ -511,7 +514,10 @@
     if (!any) { toast('Saisissez au moins une mesure (en cm)'); return; }
     S.body[d] = Object.assign(S.body[d] || {}, o); commit(); toast('Mesures enregistrées');
   };
-  A.delMeas = function (el) { delete S.body[el.dataset.d]; commit(); };
+  A.delMeas = function (el) {
+    var d = el.dataset.d, v = S.body[d]; delete S.body[d]; commit();
+    if (v) toast('Mesures supprimées', function () { S.body[d] = v; commit(); });
+  };
   A.saveStepsDay = function () {
     var d = $('sd').value || E.today(), v = Math.round(parseNum($('sv').value));
     if (!(v >= 0 && v <= 100000)) { toast('Nombre de pas invalide'); return; }
@@ -814,7 +820,14 @@
   }
   function boot() {
     autoAdjust();
+    /* Raccourcis : ?a=add (repas), ?a=water (eau), ?a=weight (poids) */
+    var dl = (String(location.search).match(/[?&]a=(add|water|weight)\b/) || [])[1];
+    if (dl && S.onboarded) { ui.splash = false; ui.enter = true; }
     render();
+    if (dl && S.onboarded) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      if (dl === 'add') A.fab(); else if (dl === 'water') A.openWater(); else { ui.tab = 'weight'; ui.sub = null; render(); }
+    }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
     document.addEventListener('visibilitychange', function () {

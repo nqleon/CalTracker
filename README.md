@@ -27,3 +27,10 @@ MISE À JOUR
 
 TEST LOCAL
   python3 -m http.server 8000   puis   http://localhost:8000
+
+RACCOURCIS (v28)
+  Glisser à gauche / à droite sur Accueil ou Repas : jour suivant / précédent.
+  Ordinateur : n = ajouter, flèches = changer de jour, / = rechercher, Échap = fermer.
+  Icône de l'écran d'accueil (Android) : appui long > Ajouter un repas / de l'eau / Noter mon poids.
+  Liens directs : ?a=add, ?a=water, ?a=weight.
+  Suppression : un bouton « Annuler » apparaît quelques secondes (aliment, pesée, boisson, mesures, repas, plan).

@@ -256,7 +256,31 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(10,132,25
 body:has(.sheet-bg) #view, body:has(.sheet-bg) .tabbar { transform: scale(.94); transform-origin: 50% 30%; filter: brightness(.82); }
 #view, .tabbar { transition: transform .7s var(--spring), filter .5s var(--ease); }
 body:has(.sheet-bg) #view { border-radius: 34px; }
-.toast { background: var(--glass2); color: var(--text); border-radius: 999px; padding: 14px 22px; font-weight: 600; bottom: calc(env(safe-area-inset-bottom) + 96px); animation: toastIn .6s var(--spring); }
+.toast { background: var(--solid2); color: var(--text); border-radius: 999px; padding: 14px 22px; font-weight: 600; bottom: calc(env(safe-area-inset-bottom) + 96px); animation: toastIn .6s var(--spring); }
+.toast { display: flex; align-items: center; gap: 18px; width: max-content; max-width: calc(100vw - 32px); white-space: nowrap; }
+.foodpick .plus svg, .foodpick .go svg, .dmore .dc svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.toast .tundo { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 8px 10px; margin: -8px -12px -8px 0; border-radius: 999px; cursor: pointer; transition: transform .35s var(--spring), background-color .2s; }
+.toast .tundo:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.toast .tundo:active { transform: scale(.92); }
+.dmore { display: flex; align-items: center; gap: 12px; width: 100%; margin: 2px 0 14px; padding: 15px 18px; border: 0; border-radius: 22px; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  background: linear-gradient(180deg, var(--sheen), transparent 52%), var(--glass); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: var(--rim), var(--lift); transition: transform .35s var(--spring); }
+.dmore:active { transform: scale(.985); }
+.dmore .dl { font-weight: 600; }
+.dmore .ds { margin-left: auto; color: var(--muted); font-size: 14px; }
+.dmore .dc { display: grid; place-items: center; width: 20px; height: 20px; color: var(--muted); transition: transform .45s var(--spring); }
+.dmore .dc svg { width: 18px; height: 18px; }
+.dmore.on .dc { transform: rotate(90deg); }
+.dmore:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wtd { padding: 14px 16px; }
+.wtd .row { flex-wrap: nowrap; gap: 10px; }
+.wtd b { white-space: nowrap; font-size: 16px; }
+.wtd input { width: 84px; min-width: 0; flex: none; text-align: center; padding-left: 12px; padding-right: 12px; }
+.wtd .btn { min-width: 56px; flex: none; }
+.dbody { display: contents; }
+@media (min-width: 1024px) {
+  #view.v-today > .dbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; grid-column: 1 / -1; align-items: start; }
+  #app #view.v-today .dbody > * { margin: 0; }
+}
 
 /* ---------- lancement ---------- */
 .sp-dial { width: 216px; height: 216px; margin-bottom: 20px; }
