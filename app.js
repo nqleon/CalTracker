@@ -83,6 +83,7 @@
     var nv = $('view'), isNew = lastKey !== key;
     /* Restauration instantanée du défilement : #view est en scroll-behavior: smooth (glass.css), ce qui faisait « remonter en haut puis redescendre » à chaque rendu */
     if (nv && lastKey === key) { nv.style.scrollBehavior = 'auto'; nv.scrollTop = sc; nv.style.scrollBehavior = ''; }
+    if (nv) nv.classList.toggle('scrolled', nv.scrollTop > 8);
     if (nv && isNew) nv.classList.add('enter');
     lastKey = key;
     var sh = document.querySelector('.sheet'), mk = ui.modal ? ui.modal.t : null;
@@ -94,6 +95,7 @@
     try { postRender(isNew); } catch (e) {}
   }
   App.render = render;
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.id === 'view') { var on = t.scrollTop > 8; if (on !== t.classList.contains('scrolled')) t.classList.toggle('scrolled', on); } }, true);
   var scrubT = null;
   function scrubAt(svg, cx) {
     var d; try { d = JSON.parse(svg.getAttribute('data-sc') || '[]'); } catch (e) { return; }
@@ -133,8 +135,18 @@
   var lastModal = null, ringPrev = null, RD = 700, barsPrev = null, entPrev = null;
   var reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   var MILES = [3, 7, 14, 30, 60, 100, 200, 365];
+  var indPrev = null;
+  function placeInd() {
+    var bar = document.querySelector('.tabbar'), ind = bar && bar.querySelector('.tabind'), on = bar && bar.querySelector('.tab.on');
+    if (!ind || !on) return;
+    var set = function (r) { ind.style.setProperty('--ix', r.x + 'px'); ind.style.setProperty('--iy', r.y + 'px'); ind.style.setProperty('--iw', r.w + 'px'); ind.style.setProperty('--ih', r.h + 'px'); };
+    var now = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    ind.style.transition = 'none'; set(indPrev && !reduce() ? indPrev : now); void ind.offsetWidth; ind.style.transition = ''; set(now);
+    indPrev = now;
+  }
   function postRender(isNew) {
     if (ui.splash || !S.onboarded) { ringPrev = null; return; }
+    placeInd();
     var rd = reduce(), today = (ui.tab === 'today' || ui.tab === 'meals') && !ui.sub;
     // anneau + compteur
     var rg = document.querySelector('.ring[data-k]');
@@ -184,14 +196,24 @@
     }
   }
 
+  function splashRings() {
+    var spec = [['sk', '--k1', '--k2', 58, 0.78], ['sp', '--p1', '--p2', 43, 0.62], ['sl', '--l1', '--l2', 28, 0.46]], h = '<svg viewBox="0 0 132 132">';
+    spec.forEach(function (r) { h += gradDef(r[0], r[1], r[2]); });
+    spec.forEach(function (r, i) {
+      var C = 2 * Math.PI * r[3];
+      h += '<circle class="trk" cx="66" cy="66" r="' + r[3] + '" fill="none" stroke-width="12" style="stroke:url(#' + r[0] + ')"/>' +
+        '<circle class="prg r' + (i + 1) + '" cx="66" cy="66" r="' + r[3] + '" fill="none" stroke-width="12" stroke-linecap="round" stroke="url(#' + r[0] + ')" stroke-dasharray="' + (C * r[4]).toFixed(1) + ' ' + C.toFixed(1) + '"/>';
+    });
+    return h + '</svg>';
+  }
   function splashHtml() {
-    return '<div class="splash"><div class="sp-top"><div class="sp-dial"><svg viewBox="0 0 132 132">' + ringTicks() + '<circle class="trk" cx="66" cy="66" r="54" fill="none" stroke-width="3"/><circle class="prg" cx="66" cy="66" r="54" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="238 340"/></svg><div class="sp-icon">' + LOGO + '</div></div><h1 class="sp-name">CalTracker</h1><p class="sp-tag">Calories, macros et poids, sans connexion</p></div>' +
+    return '<div class="splash"><div class="sp-top"><div class="sp-dial">' + splashRings() + '<div class="sp-icon">' + LOGO + '</div></div><h1 class="sp-name">CalTracker</h1><p class="sp-tag">Calories, macros et poids, sans connexion</p></div>' +
       '<button class="sp-go" data-a="start"><span>Commencer</span>' + ICON.chev + '</button></div>';
   }
   function tabbar() {
     var due = pendingBadge();
     var tabs = [['today', 'Accueil'], ['meals', 'Repas'], ['add', 'Ajouter'], ['weight', 'Progrès'], ['more', 'Plus']];
-    return '<nav class="tabbar">' + tabs.map(function (t) {
+    return '<nav class="tabbar"><i class="tabind"></i>' + tabs.map(function (t) {
       if (t[0] === 'add') return '<button class="tab fab" data-a="fab" aria-label="Ajouter">' + ICON.add + '<span>' + t[1] + '</span></button>';
       return '<button class="tab' + (ui.tab === t[0] ? ' on' : '') + '" data-a="tab" data-t="' + t[0] + '">' + ICON[t[0]] + '<span>' + t[1] + '</span>' +
         (t[0] === 'more' && due ? '<i class="badge">' + due + '</i>' : '') + '</button>';
@@ -293,6 +315,9 @@
   }
 
   /* ---------- Vue : Aujourd'hui ---------- */
+  function gradDef(id, a, b) {
+    return '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(' + a + ')"/><stop offset="1" style="stop-color:var(' + b + ')"/></linearGradient></defs>';
+  }
   function ringTicks() {
     var t = '<g class="ticks">', i, a, c, sn, major;
     for (i = 0; i < 40; i++) {
@@ -303,9 +328,9 @@
   }
   function ring(k, tk) {
     var R = 54, C = 2 * Math.PI * R, pct = Math.min(1, k / Math.max(1, tk)), over = k > tk * 1.05;
-    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' + ringTicks() + '<circle class="disc" cx="66" cy="66" r="51"/>' +
-      '<circle class="trk" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6"/>' +
-      '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' + gradDef('rg-k', '--k1', '--k2') +
+      '<circle class="trk" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="14"/>' +
+      '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="14" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
       '<div class="c"><b class="num">' + fr(k) + '</b><span>kcal consommées</span></div></div>';
   }
   /* Série : jours consécutifs avec au moins un aliment noté. Aujourd'hui vide ne casse pas la série ; un jour « ignoré » la prolonge sans la compter. */
@@ -411,8 +436,9 @@
     return sv;
   }
   function macroCard(label, color, v, t) {
-    var pct = Math.min(100, t ? v / t * 100 : 0);
-    return '<div class="mcard" style="--mc:' + color + '"><div class="ml"><i class="dot"></i>' + label + '</div><div class="mv num"><b>' + fr(v) + '</b><span> / ' + fr(t) + ' g</span></div><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>';
+    var pct = Math.min(100, t ? v / t * 100 : 0), key = label.charAt(0).toLowerCase(), C = 2 * Math.PI * 17;
+    var mini = '<svg class="mr" viewBox="0 0 44 44" aria-hidden="true">' + gradDef('mg-' + key, '--mc', '--mc2') + '<circle class="mt" cx="22" cy="22" r="17" fill="none" stroke-width="6"/><circle class="mp" cx="22" cy="22" r="17" fill="none" stroke-width="6" stroke-linecap="round" stroke="url(#mg-' + key + ')" stroke-dasharray="' + (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1) + '"' + (pct > 0 ? '' : ' style="opacity:0"') + '/></svg>';
+    return '<div class="mcard m-' + key + '" style="--mc:' + color + '">' + mini + '<div class="ml"><i class="dot"></i>' + label + '</div><div class="mv num"><b>' + fr(v) + '</b><span> / ' + fr(t) + ' g</span></div><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></div>';
   }
   function macroBar(label, color, v, t) {
     var pct = Math.min(100, t ? v / t * 100 : 0);
@@ -493,7 +519,7 @@
     groups.forEach(function (sid) {
       var es = (L.e || []).map(function (e, i) { return { e: e, i: i }; }).filter(function (x) { return grpOf(x.e) === sid; });
       var sk = es.reduce(function (a, x) { return a + x.e.k; }, 0);
-      h += '<div class="card meal"><div class="hd"><span class="gi">' + (ILL[sid] || ICON.meals) + '</span><div class="grow gt"><b>' + (sid === '_o' ? 'Autres' : SL[sid]) + '</b><div class="muted small num">' + (sk ? fr(sk) + ' kcal' : 'Aucun aliment') + '</div></div>' +
+      h += '<div class="card meal" data-sl="' + sid + '"><div class="hd"><span class="gi">' + (ILL[sid] || ICON.meals) + '</span><div class="grow gt"><b>' + (sid === '_o' ? 'Autres' : SL[sid]) + '</b><div class="muted small num">' + (sk ? fr(sk) + ' kcal' : 'Aucun aliment') + '</div></div>' +
         (sid !== '_o' ? '<button class="iconbtn cpybtn" data-a="openCopyMeal" data-slot="' + sid + '" aria-label="Copier un repas d’un autre jour">' + ICON.copy + '</button><button class="btn small soft" data-a="openAdd" data-slot="' + sid + '">+ Ajouter</button>' : '') + '</div>';
       es.forEach(function (x) {
         var e = x.e;
@@ -521,7 +547,7 @@
     var lo = Math.min.apply(null, vals) - 0.5, hi = Math.max.apply(null, vals) + 0.5;
     var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); };
     var Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
-    var s = '<svg class="chart scrubbable" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance">';
+    var s = '<svg class="chart scrubbable" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.4"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>';
     for (var i = 0; i <= 4; i++) {
       var v = lo + (hi - lo) * i / 4, y = Y(v);
       s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" /><text x="' + (pl - 6) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>';
