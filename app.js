@@ -94,6 +94,28 @@
     try { postRender(isNew); } catch (e) {}
   }
   App.render = render;
+  var scrubT = null;
+  function scrubAt(svg, cx) {
+    var d; try { d = JSON.parse(svg.getAttribute('data-sc') || '[]'); } catch (e) { return; }
+    if (!d.length) return;
+    var r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (cx - r.left) / Math.max(1, r.width) * vb.width, b = d[0];
+    d.forEach(function (q) { if (Math.abs(q[0] - x) < Math.abs(b[0] - x)) b = q; });
+    var g = svg.querySelector('.scrub'), xh = g.querySelector('.xh'), xp = g.querySelector('.xp'), rc = g.querySelector('rect'), tx = g.querySelector('text');
+    xh.setAttribute('x1', b[0]); xh.setAttribute('x2', b[0]); xp.setAttribute('cx', b[0]); xp.setAttribute('cy', b[1]);
+    tx.textContent = b[2]; g.style.display = '';
+    var w = tx.getBBox().width + 16, x0 = Math.max(2, Math.min(vb.width - w - 2, b[0] - w / 2));
+    tx.setAttribute('x', x0 + 8); tx.setAttribute('y', 17); rc.setAttribute('x', x0); rc.setAttribute('y', 2); rc.setAttribute('width', w);
+    clearTimeout(scrubT);
+  }
+  function scrubHide(svg, delay) {
+    clearTimeout(scrubT);
+    scrubT = setTimeout(function () { var g = svg.querySelector('.scrub'); if (g) g.style.display = 'none'; }, delay || 0);
+  }
+  function scrubSvg(e) { return e.target && e.target.closest ? e.target.closest('svg.scrubbable') : null; }
+  document.addEventListener('pointerdown', function (e) { var v = scrubSvg(e); if (v) scrubAt(v, e.clientX); });
+  document.addEventListener('pointermove', function (e) { var v = scrubSvg(e); if (v && (e.pointerType === 'mouse' || e.buttons)) scrubAt(v, e.clientX); });
+  document.addEventListener('pointerup', function (e) { var v = scrubSvg(e); if (v && e.pointerType !== 'mouse') scrubHide(v, 1400); });
+  document.addEventListener('pointerout', function (e) { var v = scrubSvg(e); if (v && e.pointerType === 'mouse' && !(e.relatedTarget && v.contains(e.relatedTarget))) scrubHide(v, 0); });
   var rsT = null, lastIW = window.innerWidth;
   window.addEventListener('resize', function () {
     clearTimeout(rsT);
@@ -163,7 +185,7 @@
   }
 
   function splashHtml() {
-    return '<div class="splash"><div class="sp-top"><div class="sp-icon">' + LOGO + '</div><h1 class="sp-name">CalTracker</h1><p class="sp-tag">Calories, macros et poids, sans connexion</p></div>' +
+    return '<div class="splash"><div class="sp-top"><div class="sp-dial"><svg viewBox="0 0 132 132">' + ringTicks() + '<circle class="trk" cx="66" cy="66" r="54" fill="none" stroke-width="3"/><circle class="prg" cx="66" cy="66" r="54" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="238 340"/></svg><div class="sp-icon">' + LOGO + '</div></div><h1 class="sp-name">CalTracker</h1><p class="sp-tag">Calories, macros et poids, sans connexion</p></div>' +
       '<button class="sp-go" data-a="start"><span>Commencer</span>' + ICON.chev + '</button></div>';
   }
   function tabbar() {
@@ -281,7 +303,7 @@
   }
   function ring(k, tk) {
     var R = 54, C = 2 * Math.PI * R, pct = Math.min(1, k / Math.max(1, tk)), over = k > tk * 1.05;
-    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' + ringTicks() +
+    return '<div class="ring' + (over ? ' over' : '') + '" data-k="' + Math.round(k) + '" data-tk="' + Math.round(tk) + '"><svg viewBox="0 0 132 132">' + ringTicks() + '<circle class="disc" cx="66" cy="66" r="51"/>' +
       '<circle class="trk" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6"/>' +
       '<circle class="prg" cx="66" cy="66" r="' + R + '" fill="none" stroke-width="6" stroke-linecap="round" style="opacity:' + (k > 0 ? 1 : 0) + '" stroke-dasharray="' + (C * pct).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
       '<div class="c"><b class="num">' + fr(k) + '</b><span>kcal consommées</span></div></div>';
@@ -499,7 +521,7 @@
     var lo = Math.min.apply(null, vals) - 0.5, hi = Math.max.apply(null, vals) + 0.5;
     var X = function (d) { return pl + (E.num(d) - x0) / (x1 - x0) * (W - pl - pr); };
     var Y = function (v) { return pt + (hi - v) / (hi - lo) * (H - pt - pb); };
-    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance">';
+    var s = '<svg class="chart scrubbable" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Courbe de poids et tendance">';
     for (var i = 0; i <= 4; i++) {
       var v = lo + (hi - lo) * i / 4, y = Y(v);
       s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" /><text x="' + (pl - 6) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end">' + fr(v, 1) + '</text>';
@@ -509,10 +531,13 @@
     s += '<path class="tarea" d="' + area + 'L' + X(pts[pts.length - 1].d).toFixed(1) + ' ' + (H - pb) + 'L' + X(pts[0].d).toFixed(1) + ' ' + (H - pb) + 'Z"/>';
     if (gw) s += '<text class="gl" x="' + (W - pr) + '" y="' + (Y(gw) - 5).toFixed(1) + '" text-anchor="end">Objectif ' + fr(gw, 1) + ' kg</text>';
     pts.forEach(function (p) { s += '<circle cx="' + X(p.d).toFixed(1) + '" cy="' + Y(p.w).toFixed(1) + '" r="2.5" class="rawpt"/>'; });
+    var sc = pts.map(function (p) { return [+X(p.d).toFixed(1), +Y(p.t).toFixed(1), dlabel(p.d).replace('.', '') + ' · ' + fr(p.w, 1) + ' kg']; });
+    s += '<g class="scrub" style="display:none"><line class="xh" y1="' + pt + '" y2="' + (H - pb) + '"/><circle class="xp" r="5"/><rect rx="6" height="22"/><text class="tipt"/></g>';
     s += '<polyline class="tline" points="' + pts.map(function (p) { return X(p.d).toFixed(1) + ',' + Y(p.t).toFixed(1); }).join(' ') + '"/>';
     var lastP = pts[pts.length - 1];
     s += '<circle class="endpt" cx="' + X(lastP.d).toFixed(1) + '" cy="' + Y(lastP.t).toFixed(1) + '" r="4.5"/>';
     var mid = pts[Math.floor(pts.length / 2)];
+    s = s.replace('class="chart scrubbable"', 'class="chart scrubbable" data-sc=\'' + JSON.stringify(sc).replace(/'/g, '&#39;') + '\'');
     s += '<text x="' + pl + '" y="' + (H - 6) + '">' + dlabel(pts[0].d).replace('.', '') + '</text><text x="' + X(mid.d).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + dlabel(mid.d).replace('.', '') + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dlabel(pts[pts.length - 1].d).replace('.', '') + '</text></svg>';
     return s;
   }
