@@ -300,6 +300,7 @@
   function waterList(d, create) { if (!S.water) S.water = {}; if (!S.water[d] && create) S.water[d] = []; return S.water[d] || []; }
   var waterTotal = App.waterTotal = function (d) { return waterList(d).reduce(function (a, x) { return a + (x.ml || 0); }, 0); };
   function waterGoal() { var g = +S.settings.waterGoal; return g >= 500 && g <= 10000 ? g : 2000; }
+  App.waterGoal = waterGoal;
   function fL(ml) { return fr(ml / 1000, 1); }
   function addWater(ml, d) {
     ml = Math.round(ml);
@@ -455,6 +456,8 @@
   /* Un seul bandeau à la fois, le plus utile d'abord : bilan, alerte, mesures, eau. Fermer le bandeau fait apparaître le suivant. */
   function oneBanner(d, t0) {
     if (!S.onboarded) return '';
+    var wp = d === t0 && App.Wrapped && App.Wrapped.pending(t0);
+    if (wp) return '<div class="banner wrp"><div class="grow"><b>Votre Wrapped est prêt</b><div class="small muted">' + wp.label.charAt(0).toUpperCase() + wp.label.slice(1) + ' en chiffres</div></div><button class="btn small primary" data-a="wrapOpen" data-m="' + wp.ym + '">Voir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="wrapSkip" data-m="' + wp.ym + '" aria-label="Fermer">' + ICON.x + '</button></div>';
     var mk = function (txt, btn, id, warn) {
       return '<div class="banner' + (warn ? ' warn' : '') + '"><div class="grow">' + txt + '</div>' + btn +
         (id ? '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + id + '" aria-label="Fermer">' + ICON.x + '</button>' : '') + '</div>';
@@ -1173,7 +1176,7 @@
   var swp = null;
   document.addEventListener('touchstart', function (e) {
     swp = null;
-    if (e.touches.length !== 1 || ui.modal || ui.splash || !S.onboarded || ui.sub || (ui.tab !== 'today' && ui.tab !== 'meals')) return;
+    if (e.touches.length !== 1 || ui.modal || ui.splash || !S.onboarded || document.getElementById('wrap') || ui.sub || (ui.tab !== 'today' && ui.tab !== 'meals')) return;
     var t = e.target, p = e.touches[0];
     if (p.clientX < 28 || p.clientX > window.innerWidth - 28) return;
     if (t && t.closest && t.closest('input, textarea, select, svg.scrubbable, .tabbar, .seg, .rchips')) return;
@@ -1186,7 +1189,7 @@
   }, { passive: true });
   /* Clavier (ordinateur) : n = ajouter, ← → = changer de jour, / = rechercher, Échap = fermer */
   document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || ui.splash || !S.onboarded) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ui.splash || !S.onboarded || document.getElementById('wrap')) return;
     var a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
     if (e.key === 'Escape') { if (ui.modal && ui.modal.t !== 'scan') { e.preventDefault(); closeModal(); } return; }
     if (typing || ui.modal) return;

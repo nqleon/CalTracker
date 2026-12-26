@@ -44,6 +44,7 @@
       row(Ic('sun-moon'), 'Apparence', thLab, 'data-a="cycleTheme"') +
       '<div class="srow"><span class="si2">' + Ic('bell') + '</span><span class="grow">Notifications</span><button class="sw' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemindMore" role="switch" aria-checked="' + (S.settings.remind !== false) + '" aria-label="Rappels dans l’application"><i></i></button></div></div>';
     h += '<div class="card grp">' +
+      row(Ic('sparkles'), 'Wrapped', App.Wrapped && App.Wrapped.pending(E.today()) ? 'Prêt' : '', 'data-a="sub" data-s="wrapped"') +
       row(Ic('chart-column'), 'Bilan hebdomadaire', due ? 'Prêt' : '', 'data-a="sub" data-s="checkin"') +
       row(Ic('ruler'), 'Mesures, photos et pas', '', 'data-a="sub" data-s="body"') +
       row(Ic('utensils-crossed'), 'Mes repas', (S.recipes || []).length ? String(S.recipes.length) : '', 'data-a="sub" data-s="recipes"') +

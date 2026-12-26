@@ -34,3 +34,6 @@ RACCOURCIS (v28)
   Icône de l'écran d'accueil (Android) : appui long > Ajouter un repas / de l'eau / Noter mon poids.
   Liens directs : ?a=add, ?a=water, ?a=weight.
   Suppression : un bouton « Annuler » apparaît quelques secondes (aliment, pesée, boisson, mesures, repas, plan).
+
+WRAPPED MENSUEL (v29)
+Chaque début de mois, une bannière « Votre Wrapped est prêt » apparaît sur l'accueil (si le mois précédent compte au moins 5 jours notés). Des slides animées façon stories : jours notés, protéines, aliment du mois, repas phare, calories dans la cible, eau, poids, meilleure série, profil du mois. Toucher à droite/gauche pour avancer/reculer, maintenir pour mettre en pause, glisser vers le bas pour fermer. Plus → Wrapped permet de revoir les mois passés, et le bouton Partager crée une image. Tout est calculé sur l'appareil.
