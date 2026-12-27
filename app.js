@@ -58,10 +58,70 @@
   var LOGO = App.LOGO = '<svg viewBox="0 0 64 64" class="logo" fill="currentColor"><rect x="10" y="34" width="12" height="20" rx="4"/><rect x="26" y="22" width="12" height="32" rx="4"/><rect x="42" y="10" width="12" height="44" rx="4"/></svg>';
   var SECICON = { fl: 'apple', bo: 'wheat', vp: 'beef', cr: 'milk', ep: 'package', su: 'snowflake', hn: 'nut', bq: 'cup-soda', pr: 'chef-hat', co: 'pill', au: 'utensils' };
   var secIcon = function (k) { return I_(SECICON[k] || 'utensils'); };
+  /* ---------- Couleur de l'appli ----------
+     Une seule couleur de base (S.settings.accent, "#rrggbb") : tout le reste en est déduit (accent, boutons, halos du fond, anneau des calories).
+     Sans choix, rien n'est écrit et les couleurs d'origine de liquid.css s'appliquent. */
+  var ACCENTS = App.ACCENTS = [[null, 'Bleu', '#0a84ff'], ['#5e5ce6', 'Indigo', '#5e5ce6'], ['#af52de', 'Violet', '#af52de'], ['#ff2d78', 'Rose', '#ff2d78'], ['#ff8a1f', 'Orange', '#ff8a1f'], ['#2fb457', 'Vert', '#2fb457'], ['#14b8a6', 'Turquoise', '#14b8a6'], ['#8a8a93', 'Graphite', '#8a8a93']];
+  var AC_KEYS = ['--accent', '--accent2', '--accent-ink', '--btn-ink', '--ac-rgb', '--ac-dk', '--ac-top', '--ac-mid', '--ac-bot', '--ac-lo', '--ah1', '--ah2', '--ah3', '--k1', '--k2', '--kg'];
+  var Col = App.Col = {
+    rgb: function (hex) { var h = String(hex).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; },
+    hsl: function (c) {
+      var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+      if (d) { s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+      return [h, s * 100, l * 100];
+    },
+    fromHsl: function (h, s, l) {
+      h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100;
+      var a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+      return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+    },
+    hex: function (c) { return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); },
+    lum: function (c) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); },
+    contrast: function (a, b) { var x = Col.lum(a), y = Col.lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  };
+  function isDarkNow() {
+    var t = S.settings.theme;
+    return t === 'dark' || (t !== 'light' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+  }
+  /* Calcule toutes les variables de couleur à partir de la couleur de base (rien n'est écrit dans le DOM) */
+  Col.palette = function (hex, dark) {
+    var hs = Col.hsl(Col.rgb(hex)), h = hs[0], s = hs[1], l = hs[2], H = Col.fromHsl, X = Col.hex, cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    var aL = cl(l, dark ? 56 : 34, dark ? 68 : 48), ac = H(h, s, aL), bg = dark ? [0, 0, 0] : [242, 242, 247], need = dark ? 4.6 : 3.6;
+    /* l'accent sert aussi de texte (Retour, onglet actif…) : on l'éclaircit ou l'assombrit jusqu'à un contraste lisible sur le fond */
+    while (Col.contrast(ac, bg) < need && (dark ? aL < 82 : aL > 14)) { aL += dark ? 2 : -2; ac = H(h, s, aL); }
+    var ac2 = H(h, s, Math.min(84, aL + 14));
+    var mL = cl(l, 44, 54), mid = H(h, s, mL), top = H(h - 6, s, mL + 13), bot = H(h + 3, s, mL - 8), dk = H(h, s, 22), lo = H(h - 10, s, mL + 15);
+    var white = [255, 255, 255], dark1 = [11, 11, 13], hsA = Math.min(100, s * 0.92);
+    var k1 = H(h, s, cl(l, 46, 56)), k2 = H(h - 14, s, cl(l, 46, 56) + 18);
+    return {
+      '--accent': X(ac), '--accent2': X(ac2), '--accent-ink': Col.contrast(white, ac) >= 3 ? '#fff' : '#0b0b0d',
+      '--btn-ink': Col.contrast(white, mid) >= 2.9 ? '#fff' : '#0b0b0d',
+      '--ac-rgb': mid.join(','), '--ac-dk': dk.join(','), '--ac-top': X(top), '--ac-mid': X(mid), '--ac-bot': X(bot), '--ac-lo': X(lo),
+      '--ah1': H(h - 32, hsA, 54).join(','), '--ah2': H(h, s, 54).join(','), '--ah3': H(h + 34, hsA, 62).join(','),
+      '--k1': X(k1), '--k2': X(k2), '--kg': 'rgba(' + k1.join(',') + ',.5)'
+    };
+  };
+  function applyAccent() {
+    var el = document.documentElement, st = el.style, hex = S.settings.accent, i;
+    if (!/^#[0-9a-f]{6}$/i.test(hex || '')) { for (i = 0; i < AC_KEYS.length; i++) st.removeProperty(AC_KEYS[i]); el.removeAttribute('data-ac'); return; }
+    var pal = Col.palette(hex, isDarkNow());
+    for (i = 0; i < AC_KEYS.length; i++) st.setProperty(AC_KEYS[i], pal[AC_KEYS[i]]);
+    el.setAttribute('data-ac', '1');
+  }
+  App.applyAccent = applyAccent;
+  function accentName() {
+    var a = S.settings.accent; if (!a) return 'Bleu';
+    for (var i = 0; i < ACCENTS.length; i++) if (ACCENTS[i][0] && ACCENTS[i][0].toLowerCase() === a.toLowerCase()) return ACCENTS[i][1];
+    return 'Perso';
+  }
+  App.accentName = accentName;
+  var dmq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (dmq && dmq.addEventListener) dmq.addEventListener('change', function () { applyAccent(); });
   function applyTheme() {
     var t = S.settings.theme;
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
     else document.documentElement.removeAttribute('data-theme');
+    applyAccent();
   }
   var lastKey = null;
   /* Largeur utile d'un graphique : le viewBox suit la carte, le texte garde donc sa vraie taille (mobile comme bureau) */

@@ -41,7 +41,7 @@
     h += '<div class="card grp">' +
       row(Ic('target'), 'Objectif quotidien', fr(q.t.kcal) + ' kcal', 'data-a="sub" data-s="modes"') +
       row(Ic('leaf'), 'Infos nutritionnelles', '', 'data-a="openMicro"') +
-      row(Ic('sun-moon'), 'Apparence', thLab, 'data-a="cycleTheme"') +
+      row(Ic('sun-moon'), 'Apparence', '<i class="acdot"></i>' + App.accentName(), 'data-a="sub" data-s="look"') +
       '<div class="srow"><span class="si2">' + Ic('bell') + '</span><span class="grow">Notifications</span><button class="sw' + (S.settings.remind !== false ? ' on' : '') + '" data-a="toggleRemindMore" role="switch" aria-checked="' + (S.settings.remind !== false) + '" aria-label="Rappels dans l’application"><i></i></button></div></div>';
     h += '<div class="card grp">' +
       row(Ic('sparkles'), 'Wrapped', App.Wrapped && App.Wrapped.pending(E.today()) ? 'Prêt' : '', 'data-a="sub" data-s="wrapped"') +
@@ -56,6 +56,24 @@
     h += '<p class="tiny muted center mt">CalTracker · vos données restent sur cet appareil' + (App.Soc && App.Soc.enabled ? '<br>Seules les photos que vous postez dans « Amis » sont envoyées en ligne.' : '') + '</p>';
     return h;
   };
+  /* ---------- Apparence : couleur de l'appli + thème ---------- */
+  V.look = function () {
+    var cur = (S.settings.accent || '').toLowerCase(), preset = !cur || App.ACCENTS.some(function (a) { return a[0] === cur; });
+    var h = back() + '<h1>Apparence</h1><div class="card"><h3>Couleur</h3><div class="swgrid">' +
+      App.ACCENTS.map(function (a) {
+        var on = a[0] ? cur === a[0] : !cur;
+        return '<button class="swc' + (on ? ' on' : '') + '" style="--sw:' + a[2] + '" data-a="accent" data-col="' + (a[0] || '') + '" aria-label="' + a[1] + '" aria-pressed="' + on + '"><i></i></button>';
+      }).join('') +
+      '<label class="swc custom' + (preset ? '' : ' on') + '" aria-label="Couleur personnalisée"><input type="color" id="acpick" value="' + (preset ? '#0a84ff' : cur) + '" data-i="acpick" data-c="acpickEnd"><i></i></label></div>' +
+      '<div class="small muted" id="acname">' + esc(App.accentName()) + '</div>' +
+      '<div class="acprev"><div class="bar"><i style="width:68%"></i></div><span class="btn primary small" aria-hidden="true">Aperçu</span></div></div>' +
+      '<div class="card"><h3>Thème</h3>' + seg('theme', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], S.settings.theme) + '</div>';
+    return h;
+  };
+  A.accent = function (el) { S.settings.accent = el.dataset.col || null; commit(); };
+  /* sélecteur libre : on applique la couleur en direct sans redessiner la page (sinon le sélecteur se fermerait) */
+  I.acpick = function (el) { S.settings.accent = el.value; App.applyAccent(); App.save(); var n = $('acname'); if (n) n.textContent = 'Perso'; };
+  I.acpickEnd = function () { commit(); };
   A.cycleTheme = function () { var o = ['auto', 'light', 'dark'], i = o.indexOf(S.settings.theme || 'auto'); S.settings.theme = o[(i + 1) % 3]; commit(); };
   A.toggleRemindMore = function () { S.settings.remind = S.settings.remind === false; commit(); };
   A.openAbout = function () { App.openModal({ t: 'about' }); };

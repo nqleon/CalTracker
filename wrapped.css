@@ -1,5 +1,5 @@
 /* CalTracker — Wrapped : diapositives plein écran animées (le thème clair/sombre de l'appli n'y change rien) */
-.banner.wrp { background: linear-gradient(120deg, rgba(10, 132, 255, .2), rgba(191, 90, 242, .22) 55%, rgba(255, 55, 95, .2)), var(--glass); }
+.banner.wrp { background: linear-gradient(120deg, rgba(var(--ac-rgb), .2), rgba(var(--ah3, 191, 90, 242), .22) 55%, rgba(var(--ah1, 255, 55, 95), .2)), var(--glass); }
 .banner.wrp b { font-weight: 700; }
 
 #wrap { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; touch-action: none; -webkit-user-select: none; user-select: none; overscroll-behavior: none; font-family: var(--font); outline: none; animation: wfade .35s var(--ease) both; }
