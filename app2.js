@@ -852,6 +852,7 @@
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {
         var t = E.today();
+        ui.bnSess = {}; /* nouvelle ouverture : la bannière déjà montrée aujourd'hui ne revient pas */
         if (ui.date !== t && !ui._userNav) ui.date = t;
         autoAdjust(); render();
       }

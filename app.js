@@ -516,25 +516,33 @@
   /* Un seul bandeau à la fois, le plus utile d'abord : bilan, alerte, mesures, eau. Fermer le bandeau fait apparaître le suivant. */
   function oneBanner(d, t0) {
     if (!S.onboarded) return '';
+    /* Une seule bannière par jour : montrée à la première ouverture, puis plus (tant qu'on reste dans cette ouverture elle ne bouge pas) */
+    var gate = function (id) {
+      var bd = S.settings.bnDay, sess = ui.bnSess || (ui.bnSess = {});
+      if (!bd || bd.d !== t0) bd = S.settings.bnDay = { d: t0, id: null };
+      if (!bd.id) { bd.id = id; sess[id] = 1; save(); return true; }
+      return bd.id === id && !!sess[id];
+    };
     var wp = d === t0 && App.Wrapped && App.Wrapped.pending(t0);
-    if (wp) return '<div class="banner wrp"><div class="grow"><b>Votre Wrapped est prêt</b><div class="small muted">' + wp.label.charAt(0).toUpperCase() + wp.label.slice(1) + ' en chiffres</div></div><button class="btn small primary" data-a="wrapOpen" data-m="' + wp.ym + '">Voir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="wrapSkip" data-m="' + wp.ym + '" aria-label="Fermer">' + ICON.x + '</button></div>';
+    if (wp) return !gate('wrap') ? '' : '<div class="banner wrp"><div class="grow"><b>Votre Wrapped est prêt</b><div class="small muted">' + wp.label.charAt(0).toUpperCase() + wp.label.slice(1) + ' en chiffres</div></div><button class="btn small primary" data-a="wrapOpen" data-m="' + wp.ym + '">Voir</button><button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="wrapSkip" data-m="' + wp.ym + '" aria-label="Fermer">' + ICON.x + '</button></div>';
     var mk = function (txt, btn, id, warn) {
       return '<div class="banner' + (warn ? ' warn' : '') + '"><div class="grow">' + txt + '</div>' + btn +
         (id ? '<button class="iconbtn x" style="min-width:28px;min-height:28px" data-a="dismiss" data-id="' + id + '" aria-label="Fermer">' + ICON.x + '</button>' : '') + '</div>';
     };
-    if (E.checkinDue(S, t0) && !S.settings.auto) return mk('Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.', '<button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button>', null, false);
+    if (E.checkinDue(S, t0) && !S.settings.auto) return !gate('checkin') ? '' : mk('Le bilan hebdomadaire est prêt : vos objectifs peuvent être ajustés.', '<button class="btn small" data-a="goalert" data-go="checkin">Ouvrir</button>', null, false);
     var list = E.alerts(S, t0).filter(function (a) { return !ui.dismissed[a.id]; });
     list.sort(function (a, b) { return (b.lvl === 'warn' ? 1 : 0) - (a.lvl === 'warn' ? 1 : 0); });
     if (list.length) {
       var a = list[0];
+      if (!gate(a.id)) return '';
       return mk(esc(a.text), a.go ? '<button class="btn small" data-a="goalert" data-go="' + a.go + '">Voir</button>' : '', a.id, a.lvl === 'warn');
     }
     if (d !== t0) return '';
     if (S.settings.remind !== false) {
       var lm = Object.keys(S.body).sort().pop(), ds = lm ? Math.round((E.num(t0) - E.num(lm))) : 999, ev = S.settings.bodyEvery || 14;
-      if (ds >= ev && !ui.dismissed.body) return mk(lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos premières mesures', '<button class="btn small" data-a="goalert" data-go="body">Ouvrir</button>', 'body', false);
+      if (ds >= ev && !ui.dismissed.body) return !gate('body') ? '' : mk(lm ? 'Dernières mesures il y a ' + ds + ' jours' : 'Pensez à prendre vos premières mesures', '<button class="btn small" data-a="goalert" data-go="body">Ouvrir</button>', 'body', false);
     }
-    if (new Date().getHours() >= 15 && waterTotal(d) < waterGoal() * 0.5 && !ui.dismissed.water) return mk('Eau : ' + fL(waterTotal(d)) + ' / ' + fL(waterGoal()) + ' L, pensez à boire', '<button class="btn small" data-a="wQuick">+ 250 ml</button>', 'water', false);
+    if (new Date().getHours() >= 15 && waterTotal(d) < waterGoal() * 0.5 && !ui.dismissed.water) return !gate('water') ? '' : mk('Eau : ' + fL(waterTotal(d)) + ' / ' + fL(waterGoal()) + ' L, pensez à boire', '<button class="btn small" data-a="wQuick">+ 250 ml</button>', 'water', false);
     return '';
   }
 

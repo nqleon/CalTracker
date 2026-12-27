@@ -40,3 +40,6 @@ Chaque début de mois, une bannière « Votre Wrapped est prêt » apparaît sur
 
 COULEUR DE L'APPLI (v30)
 Plus → Apparence : 8 couleurs prêtes (Bleu = couleur d'origine) ou un sélecteur libre. La couleur choisie change l'accent, les boutons, les halos du fond et l'anneau des calories, en clair comme en sombre, et reste mémorisée. Les couleurs des macros (protéines, glucides, lipides) ne changent pas, pour rester lisibles.
+
+BANNIÈRES (v31)
+Une seule bannière par jour en haut de l'accueil, montrée à la première ouverture du jour puis plus. L'en-tête reste collé tout en haut de l'écran (plus d'écart visible sous la barre d'état de l'iPhone).

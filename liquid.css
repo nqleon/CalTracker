@@ -179,7 +179,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(var(--ac-
 .bdg { background: #ff3b30; color: #fff; }
 
 /* ---------- en-têtes : grand titre qui devient barre de verre ---------- */
-.hello, .pagehd, .amishd { position: sticky; top: 0; z-index: 12; margin: calc(-1 * var(--vpt)) -16px 12px; padding: var(--vpt) 16px 10px; transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
+.hello, .pagehd, .amishd { position: sticky; top: calc(-1 * var(--vpt)); z-index: 12; margin: calc(-1 * var(--vpt)) -16px 12px; padding: var(--vpt) 16px 10px; transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
 .hello .ttl, .pagehd h1, .amishd h1 { transform-origin: left center; transition: transform .6s var(--spring); }
 #view.scrolled .hello, #view.scrolled .pagehd, #view.scrolled .amishd { background: var(--bar); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%); box-shadow: 0 .5px 0 var(--line2); }
 #view.scrolled .hello .ttl, #view.scrolled .pagehd h1, #view.scrolled .amishd h1 { transform: scale(.68); }
