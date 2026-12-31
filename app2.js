@@ -34,6 +34,7 @@
     var row = function (ic, label, val, act) { return '<button class="srow" ' + act + '><span class="si2">' + ic + '</span><span class="grow">' + label + '</span>' + (val ? '<span class="sv muted">' + val + '</span>' : '') + '<span class="go">' + Ic('chevron-right') + '</span></button>'; };
     var h = '<div class="pagehd"><h1>Plus</h1></div>';
     h += '<div class="card idcard"><div class="appic">' + App.LOGO + '</div><div class="grow"><b class="idn">CalTracker</b><div class="small muted">' + PHASES[ph.type] + ' · semaine ' + info.week + '</div></div><button class="iconbtn" data-a="sub" data-s="profile" aria-label="Profil et réglages">' + App.ICON.gear + '</button></div>';
+    if (App.Trade) h += '<div class="card grp">' + row(Ic('chart-candlestick'), 'Journal de trading', '', 'data-a="calSwitch"') + row(Ic('house'), 'Accueil des applis', '', 'data-a="calHub"') + '</div>';
     if (App.Soc && App.Soc.enabled) {
       var nreq = (App.Soc.friends || []).filter(function (f) { return f.kind === 'in'; }).length;
       h += '<div class="card grp">' + row(Ic('users'), 'Amis &amp; photos', nreq ? nreq + ' demande' + (nreq > 1 ? 's' : '') : '', 'data-a="sub" data-s="social"') + '</div>';
@@ -70,6 +71,7 @@
       '<div class="card"><h3>Thème</h3>' + seg('theme', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']], S.settings.theme) + '</div>';
     return h;
   };
+  A.calHub = function () { App.setApp('hub'); };
   A.accent = function (el) { S.settings.accent = el.dataset.col || null; commit(); };
   /* sélecteur libre : on applique la couleur en direct sans redessiner la page (sinon le sélecteur se fermerait) */
   I.acpick = function (el) { S.settings.accent = el.value; App.applyAccent(); App.save(); var n = $('acname'); if (n) n.textContent = 'Perso'; };
@@ -751,7 +753,7 @@
     if (st === 0) {
       h += '<h1>Manger pour progresser</h1><p>CalTracker calcule vos objectifs pour la musculation et les ajuste chaque semaine d’après vos résultats réels.</p>' +
         '<div class="card okcard"><p class="okl">' + Ic('check') + '<span>Fonctionne <b>sans connexion</b>, sans compte</span></p><p class="okl">' + Ic('check') + '<span>Données <b>uniquement sur votre téléphone</b></span></p><p class="okl">' + Ic('check') + '<span>Protéines et lipides stables, glucides qui s’adaptent</span></p><p class="okl">' + Ic('check') + '<span>Plan de repas, courses, tendance de poids</span></p></div>' +
-        '<p class="small muted">Outil pour adultes en bonne santé, ne remplace pas un avis médical. Déconseillé en cas de troubles alimentaires, de grossesse ou de pathologie sans avis d’un professionnel.</p><button class="btn primary block" data-a="onbNext">Commencer</button>';
+        '<p class="small muted">Outil pour adultes en bonne santé, ne remplace pas un avis médical. Déconseillé en cas de troubles alimentaires, de grossesse ou de pathologie sans avis d’un professionnel.</p><button class="btn primary block" data-a="onbNext">Commencer</button>' + (App.Trade ? '<button class="cal-swp onb-swp" data-a="calSwitch">' + Ic('arrow-left-right') + 'Journal de trading</button>' : '');
     } else if (st === 1) {
       h += '<h1>Votre profil</h1><div class="mb">' + seg('osex', [['m', 'Homme'], ['f', 'Femme']], d.sex) + '</div>' +
         '<div class="grid2"><label class="field"><span>Âge</span><input id="oa" type="text" inputmode="numeric" value="' + esc(d.age) + '"></label><label class="field"><span>Taille (cm)</span><input id="oh" type="text" inputmode="numeric" value="' + esc(d.height) + '"></label>' +
@@ -840,8 +842,10 @@
   function boot() {
     autoAdjust();
     /* Raccourcis : ?a=add (repas), ?a=water (eau), ?a=weight (poids) */
-    var dl = (String(location.search).match(/[?&]a=(add|water|weight)\b/) || [])[1];
-    if (dl && S.onboarded) { ui.splash = false; ui.enter = true; }
+    var dl = (String(location.search).match(/[?&]a=(add|water|weight|trade)\b/) || [])[1];
+    if (dl === 'trade' && App.Trade) { ui.splash = false; ui.enter = true; ui.app = 'trade'; try { history.replaceState(null, '', location.pathname); localStorage.setItem('ct-app', 'trade'); } catch (e) {} dl = null; }
+    else if (dl === 'trade') dl = null;
+    if (dl && S.onboarded) { ui.splash = false; ui.enter = true; ui.app = 'cal'; }
     render();
     if (dl && S.onboarded) {
       try { history.replaceState(null, '', location.pathname); } catch (e) {}

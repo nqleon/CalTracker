@@ -43,3 +43,13 @@ Plus → Apparence : 8 couleurs prêtes (Bleu = couleur d'origine) ou un sélect
 
 BANNIÈRES (v31)
 Une seule bannière par jour en haut de l'accueil, montrée à la première ouverture du jour puis plus. L'en-tête reste collé tout en haut de l'écran (plus d'écart visible sous la barre d'état de l'iPhone).
+
+
+JOURNAL DE TRADING (v32)
+Deuxième application dans la même appli : l'écran d'accueil propose CalTracker ou le Journal de trading. Dans chaque appli, une pastille « ⇄ » (en haut) permet de passer à l'autre ; Plus → « Accueil des applis » revient au choix, et le raccourci « Journal de trading » ouvre directement le journal (?a=trade).
+Tout est vierge au départ : aucun trade, objectif, compte ni liste préremplie à part des listes de départ modifiables (playbook, confluences, etc.).
+- Tableau : P&L total par période, performance, courbe cumulée, semaine, score et psychologie, objectifs, actualités économiques (désactivées par défaut, service externe).
+- Journal : trades en cartes ou liste, ajout complet (Simple / Avancé / Jour sans trade), ajout rapide, captures, fusion, doublon, recherche, filtres, vue quotidienne (plan, trades, bilan, calendrier) et hebdomadaire.
+- Analyses : vue d'ensemble, performance, temps, psychologie, constats, risque ; filtres communs.
+- Plus : objectifs, comptes, listes personnalisées, import/export CSV, sauvegarde JSON avec images, couleur et thème, devise, masquer le P&L.
+Les données du journal sont séparées de celles de CalTracker (clé caltracker-trade-v1, images dans IndexedDB) et restent sur l'appareil.

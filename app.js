@@ -4,7 +4,8 @@
   var E = window.Engine, P = window.Plan;
   var App = window.App = { E: E, P: P, A: {}, I: {}, V: {}, M: {} };
   var S = App.S = Store.load();
-  var ui = App.ui = { tab: 'today', sub: null, date: E.today(), modal: null, pw: 0, planDay: null, weightRange: 30, grocAll: true, toast: null, dismissed: {}, f: {}, weekOff: 0, onb: { step: 0 }, splash: (function () { try { return !sessionStorage.getItem('ct_splash'); } catch (e) { return true; } })() };
+  var ui = App.ui = { tab: 'today', sub: null, date: E.today(), modal: null, pw: 0, planDay: null, weightRange: 30, grocAll: true, toast: null, dismissed: {}, f: {}, weekOff: 0, onb: { step: 0 }, splash: (function () { try { return !sessionStorage.getItem('ct_splash') && localStorage.getItem('ct-hub') !== '0'; } catch (e) { return true; } })(),
+    app: (function () { try { return localStorage.getItem('ct-app') === 'trade' ? 'trade' : 'cal'; } catch (e) { return 'cal'; } })() };
 
   /* ---------- Utilitaires ---------- */
   var esc = App.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -134,9 +135,11 @@
     applyTheme();
     var root = $('app'); if (!root) return;
     var oldView = $('view'), sc = oldView ? oldView.scrollTop : 0;
-    var key = ui.tab + '|' + ui.sub + '|' + ui.date + '|' + (S.onboarded ? 1 : ui.onb.step);
+    var trade = !ui.splash && ui.app === 'trade' && App.Trade;
+    var key = ui.splash ? 'hub' : trade ? App.Trade.key() : ui.tab + '|' + ui.sub + '|' + ui.date + '|' + (S.onboarded ? 1 : ui.onb.step);
     var html;
     if (ui.splash) html = splashHtml();
+    else if (trade) html = App.Trade.html();
     else if (!S.onboarded) html = '<div id="view" class="onb">' + App.V.onb() + '</div>';
     else {
       var v = App.V[ui.tab === 'more' && ui.sub ? ui.sub : ui.tab]();
@@ -192,7 +195,7 @@
       if (Math.abs(w - lastIW) < 40 && (w >= 1024) === (lastIW >= 1024)) return;
       lastIW = w;
       var a = document.activeElement;
-      if (ui.modal || ui.splash || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+      if (ui.modal || ui.splash || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || (App.Trade && App.Trade.tx.sh)) return;
       render();
     }, 200);
   });
@@ -211,6 +214,7 @@
     indPrev = now;
   }
   function postRender(isNew) {
+    if (!ui.splash && ui.app === 'trade' && App.Trade) { ringPrev = null; placeInd(); App.Trade.post(isNew); return; }
     if (ui.splash || !S.onboarded) { ringPrev = null; return; }
     placeInd();
     var rd = reduce(), today = (ui.tab === 'today' || ui.tab === 'meals') && !ui.sub;
@@ -273,6 +277,7 @@
     return h + '</svg>';
   }
   function splashHtml() {
+    if (App.hubHtml) return App.hubHtml();
     return '<div class="splash"><div class="sp-top"><div class="sp-dial">' + splashRings() + '<div class="sp-icon">' + LOGO + '</div></div><h1 class="sp-name">CalTracker</h1><p class="sp-tag">Calories, macros et poids, sans connexion</p></div>' +
       '<button class="sp-go" data-a="start"><span>Commencer</span>' + ICON.chev + '</button></div>';
   }
@@ -477,7 +482,7 @@
 
   function helloHtml() {
     var nm = (S.profile.name || '').trim(), isT = ui.date === E.today();
-    return '<div class="hello"><div><h1 class="ttl">' + (isT ? 'Aujourd’hui' : esc(dlabel(ui.date))) + '</h1>' + (nm ? '<span class="small muted">' + esc(nm) + '</span>' : '') + '</div>' +
+    return '<div class="hello"><div><h1 class="ttl">' + (isT ? 'Aujourd’hui' : esc(dlabel(ui.date))) + '</h1>' + (nm ? '<span class="small muted">' + esc(nm) + '</span>' : '') + (App.Trade ? '<button class="cal-swp" data-a="calSwitch" aria-label="Passer au journal de trading">' + I_('arrow-left-right') + 'Journal de trading</button>' : '') + '</div>' +
       '<div class="row gap-s"><button class="streak' + (streakInfo().cur ? ' on' : '') + '" data-a="openStreak" aria-label="Ma série de jours">' + ICON.flame + '<b class="num">' + streakInfo().cur + '</b></button><button class="iconbtn" data-a="pickDay" aria-label="Choisir une date">' + ICON.cal + '</button>' + (App.Soc && App.Soc.enabled ? '<button class="iconbtn friendsbtn" data-a="openFriends" aria-label="Amis et photos">' + ICON.people + (App.Soc.badge() ? '<i class="bdg">' + (App.Soc.badge() > 9 ? '9+' : App.Soc.badge()) + '</i>' : '') + '</button>' : '<button class="iconbtn" data-a="goalert" data-go="profile" aria-label="Réglages">' + ICON.gear + '</button>') + '</div></div>';
   }
   /* Cumul des calories repas après repas (données réelles du journal) */
@@ -1023,10 +1028,18 @@
   };
 
   A.fab = function () { openModal({ t: 'cats', date: ui.date }); };
-  A.start = function () {
-    try { sessionStorage.setItem('ct_splash', '1'); } catch (e) {}
-    ui.splash = false; ui.enter = true; render();
+  /* Passage entre l'accueil des applis, CalTracker et le journal de trading */
+  var setApp = App.setApp = function (n) {
+    if (App.Trade && App.Trade.closeSheet) App.Trade.closeSheet(true);
+    ui.modal = null; ui.toast = null; ui.toastUndo = null;
+    if (n === 'hub') { ui.splash = true; }
+    else {
+      try { sessionStorage.setItem('ct_splash', '1'); localStorage.setItem('ct-app', n); } catch (e) {}
+      ui.app = n === 'trade' ? 'trade' : 'cal'; ui.splash = false; ui.enter = true;
+    }
+    render(); var v = $('view'); if (v) v.scrollTop = 0; else window.scrollTo(0, 0);
   };
+  A.start = function () { setApp('cal'); };
   A.pickDay = function () {
     var inp = document.createElement('input'); inp.type = 'date'; inp.value = ui.date; 
     inp.style.cssText = 'position:fixed;opacity:0;pointer-events:none;left:50%;top:40%';
@@ -1244,7 +1257,7 @@
   var swp = null;
   document.addEventListener('touchstart', function (e) {
     swp = null;
-    if (e.touches.length !== 1 || ui.modal || ui.splash || !S.onboarded || document.getElementById('wrap') || ui.sub || (ui.tab !== 'today' && ui.tab !== 'meals')) return;
+    if (e.touches.length !== 1 || ui.modal || ui.splash || ui.app !== 'cal' || !S.onboarded || document.getElementById('wrap') || ui.sub || (ui.tab !== 'today' && ui.tab !== 'meals')) return;
     var t = e.target, p = e.touches[0];
     if (p.clientX < 28 || p.clientX > window.innerWidth - 28) return;
     if (t && t.closest && t.closest('input, textarea, select, svg.scrubbable, .tabbar, .seg, .rchips')) return;
@@ -1257,7 +1270,7 @@
   }, { passive: true });
   /* Clavier (ordinateur) : n = ajouter, ← → = changer de jour, / = rechercher, Échap = fermer */
   document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || ui.splash || !S.onboarded || document.getElementById('wrap')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ui.splash || ui.app !== 'cal' || !S.onboarded || document.getElementById('wrap')) return;
     var a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
     if (e.key === 'Escape') { if (ui.modal && ui.modal.t !== 'scan') { e.preventDefault(); closeModal(); } return; }
     if (typing || ui.modal) return;

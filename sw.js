@@ -1,7 +1,7 @@
 /* Service worker : met toute l'application en cache pour un fonctionnement 100 % hors ligne. */
-const VERSION = 'caltracker-v31';
+const VERSION = 'caltracker-v32';
 const ASSETS = [
-  './', './index.html', './style.css', './liquid.css', './wrapped.css', './icons.js', './geist.woff2', './foods.js', './foods2.js', './micro.js', './portions.js', './body.js', './engine.js', './store.js', './plan.js', './app.js', './wrapped.js', './app2.js', './scan.js', './zxing.min.js', './social-config.js', './social.js', './supabase.js',
+  './', './index.html', './style.css', './liquid.css', './wrapped.css', './trade.css', './icons.js', './geist.woff2', './foods.js', './foods2.js', './micro.js', './portions.js', './body.js', './engine.js', './store.js', './plan.js', './app.js', './wrapped.js', './trade.js', './trade-ui.js', './trade-journal.js', './trade-stats.js', './trade-forms.js', './trade-share.js', './trade-more.js', './app2.js', './scan.js', './zxing.min.js', './social-config.js', './social.js', './supabase.js',
   './manifest.webmanifest'
 ];
 const OPTIONAL = ['./icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png', './icon-32.png'];
